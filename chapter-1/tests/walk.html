@@ -49,13 +49,32 @@
   }
   function forward() {
     world.key(true, "KeyW");
-    for (let i = 0; i < 160 && world.keys.size; i++) world.integrate(0.02, true);
+    for (let i = 0; i < 200 && world.keys.size; i++) world.integrate(0.02, true);
     world.halt();
   }
+  world.arrive("cottage");
+  check(!world.streetView && world.camera.position.distanceTo(world.player.position) > 3, "Start in third person");
+  const road = cabinLocal(world.location.x, world.location.z);
+  const shore = cabinWorld(0, 37);
+  check(road.z > 14 && road.z < 20 && land.ground(shore.x, shore.z) < 1.5, "Road between porch and shore");
+  check(!land.insideBuilding(CABIN.x, CABIN.z), "No duplicate building inside cottage");
+  check(land.group.children.some(m => m.name === "Bruin Street limestone" && m.count > 100), "Rocky shore");
+  world.toggleView();
+  check(world.streetView, "Optional first person");
+  forward();
+  check(world.inside, "First-person walk through front door");
+  world.toggleView();
   world.arrive("cottage");
   check(!world.inside && paths.streetAt(world.location) === "Bruin Street", "Street entrance location");
   forward();
   check(world.inside && world.room.visible && !world.exterior.visible, "Walk through front door");
+  check(inRoom(world.camera.position.x, world.camera.position.z) &&
+    world.camera.position.distanceTo(world.player.position) > 1.9, "Room camera behind Kaylee");
+  const initialFov = world.camera.fov;
+  world.zoom(-1);
+  world.updateCamera();
+  check(world.camera.fov < initialFov, "Third-person zoom indoors");
+  world.zoom(1);
   const wall = cabinWorld(3, 4.6);
   check(!world.free(wall.x, wall.z), "Room walls must block walking");
   const saved = world.pose();
@@ -66,7 +85,14 @@
   world.place(deck.x, deck.z, CABIN.yaw, true);
   forward();
   check(!world.inside && cabinLocal(world.location.x, world.location.z).z > 5, "Walk onto deck");
-  for (const start of [world.location, saved]) {
+  const porch = world.location;
+  forward();
+  check(cabinLocal(world.location.x, world.location.z).z > 20, "Walk down steps across Bruin Street");
+  const back = cabinWorld(-2.4, -3.6);
+  world.place(back.x, back.z, CABIN.yaw + Math.PI, true);
+  forward();
+  check(!world.inside && cabinLocal(world.location.x, world.location.z).z < -5, "Walk into garden");
+  for (const start of [world.location, porch, saved]) {
     world.place(start.x, start.z, 0);
     const goal = site("main");
     world.follow(paths.route(start, goal));

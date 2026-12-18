@@ -207,17 +207,17 @@ export class Game {
     this.state.subscribe(() => this.refresh());
     this.world.setOutfit(data.outfit);
     this.world.enter(data.zone, data.spawn || "default", data);
-    // Saves from the old cutaway should arrive at the new front step.
-    const oldCottage = data.zone === "cottage" && Math.hypot(data.x - 314, data.z - 32) < 14;
+    // Relocate old cutaway and waterside saves once, without resetting progress.
+    const oldCottage = data.zone === "cottage" && !data.cottageSite;
     if (data.coordinates === "survey" && !oldCottage) this.world.place(data.x, data.z, data.yaw, true);
-    Object.assign(data, this.world.pose(), { coordinates: "survey" });
+    Object.assign(data, this.world.pose(), { coordinates: "survey", cottageSite: "inland" });
     this.world.setUv(data.uvOn);
     this.audio.setScene(data.zone, data.time);
     this.state.markSafe();
     this.ui.clearModal();
     this.refresh();
     const greeting = data.zone === "cottage" && !this.world.inside
-      ? "Bruin Street · Walk up to the red door or tap it to enter."
+      ? "Bruin Street · Walk up to the green door or tap it to enter."
       : ZONE_LABEL[data.zone];
     this.ui.say(this.roomCode ? `Room ${this.roomCode}. ${greeting}` : greeting);
   }
@@ -467,8 +467,8 @@ export class Game {
   }
 
   private interact(id: string): void {
-    if (id === "door:street" || id === "door:deck") {
-      this.world.crossDoor(id === "door:street" ? "street" : "deck");
+    if (id === "door:street" || id === "door:garden") {
+      this.world.crossDoor(id === "door:street" ? "street" : "garden");
       Object.assign(this.state.data, this.world.pose());
       this.state.markSafe();
       this.state.touch();

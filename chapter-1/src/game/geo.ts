@@ -10,7 +10,7 @@ export function metres(lon: number, lat: number) {
 /** The cottage, café and vault are fictional. The cave is on its mapped side trail. */
 export const PLACES = {
   // Map routes end at the front step, not inside the building.
-  cottage: { lat: 44.99247514, lon: -81.25100429, name: "Kaylee's Cottage" },
+  cottage: { lat: 44.99237909, lon: -81.25116212, name: "Kaylee's Cottage" },
   main: { lat: 44.9870126, lon: -81.2543754, name: "Main Street" },
   cafe: { lat: 44.9866875, lon: -81.2543997, name: "Main Street Café & Bakery" },
   beach: { lat: 44.9884703, lon: -81.2520292, name: "Lion's Head Beach Park" },

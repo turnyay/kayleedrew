@@ -1,5 +1,6 @@
 import * as T from "three";
 import { metres, site, type GeoCollection } from "./geo";
+import { CABIN, cabinLocal } from "./cottageLayout";
 import { rng } from "./wilds";
 
 type XY = { x: number; z: number };
@@ -153,7 +154,7 @@ export function houses(group: T.Group, geo: GeoCollection, floor: (x: number, z:
   const blocks = new Map<string, Block>(),
     index = new Map<string, Footprint[]>();
   const cell = (v: number) => Math.floor(v / 32);
-  const cafe = site("cafe");
+  const cafe = site("cafe"), main = site("main");
   const roads: T.Line3[] = [];
   const street: T.Line3[] = [];
   for (const { geometry, properties } of geo.features) {
@@ -181,6 +182,8 @@ export function houses(group: T.Group, geo: GeoCollection, floor: (x: number, z:
     const xs = pts.map((p) => p.x),
       zs = pts.map((p) => p.z);
     const fp = { outline: pts, minX: Math.min(...xs), maxX: Math.max(...xs), minZ: Math.min(...zs), maxZ: Math.max(...zs) };
+    // The walk-in cottage replaces this shell and supplies its own wall collisions.
+    if (inside(fp, CABIN.x, CABIN.z)) continue;
     for (let i = cell(fp.minX); i <= cell(fp.maxX); i++)
       for (let j = cell(fp.minZ); j <= cell(fp.maxZ); j++) {
         const k = i + ":" + j;
@@ -194,10 +197,14 @@ export function houses(group: T.Group, geo: GeoCollection, floor: (x: number, z:
     const batch = blocks.get(key)!;
     const rand = rng(Math.abs(Math.round(cx * 13781 + cz * 7321)) + 1);
     const base = Math.max(0.12, floor(cx, cz));
-    const top = properties.height ?? 4 + rand() * 2.5;
+    const lot = cabinLocal(cx, cz);
+    // The tree canopy in the surface survey can make low cottages read as towers.
+    const bungalow = Math.abs(lot.x) < 111 && lot.z > -20 && lot.z < 9;
+    const top = Math.min(properties.height ?? 4 + rand() * 2.5, bungalow ? 5.35 : Infinity);
     const storeys = Math.max(1, Math.round((top - 1) / 3));
     const commercial = cz > 190 && cz < 620 && dist(street, cx, cz) < 29 ** 2;
-    const wallType = commercial && rand() > 0.37 ? 8 : rand() < 0.55 ? 4 : 0;
+    const brickRow = commercial && cx < main.x && Math.abs(cz - main.z) < 32;
+    const wallType = brickRow || (commercial && rand() > 0.37) ? 8 : rand() < 0.55 ? 4 : 0;
     const wall = new T.Color(["#f9ece0", "#cbb7a0", "#dbe7e3", "#edf3ed", "#c0d0cf", "#f4d59e"][Math.floor(rand() * 6)]);
     const roof = new T.Color(["#444a50", "#755447", "#994737", "#38585a", "#687686"][Math.floor(rand() * 5)]);
     const trim = new T.Color("#f9edda"),

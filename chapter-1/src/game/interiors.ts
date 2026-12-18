@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
-import { CABIN, COTTAGE_PROPS, DOORS } from "./cottageLayout";
+import { COTTAGE_PROPS, DOORS } from "./cottageLayout";
 
 const oak = "#925631",
   walnut = "#542f24",
@@ -250,13 +250,6 @@ class Dressing {
 
   timber(color: string, x: number, y: number, z: number, w: number, h: number, d: number, rz = 0) {
     this.box(color, x, y, z, w, h, d, rz, 0, true);
-  }
-
-  strake(color: string, x: number, y: number, z: number, dx: number, dy: number, dz: number, width: number, height: number) {
-    const delta = new THREE.Vector3(dx, dy, dz);
-    const piece = new THREE.BoxGeometry(width, height, delta.length() + 0.01);
-    piece.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), delta.normalize()));
-    this.add(piece, color, x + dx / 2, y + dy / 2, z + dz / 2, grain);
   }
 
   round(
@@ -629,11 +622,11 @@ function doorTrim(d: Dressing, inside: boolean) {
     d.timber(flax, x, 2.34, face, 1.66, 0.15, 0.21);
     d.timber(walnut, x, 0.06, face, 1.57, 0.08, 0.43);
     for (const s of sides) {
-      d.timber("#822f2a", x + s * 0.28, 0.63, face, 0.46, 0.86, 0.07);
+      d.timber("#174f42", x + s * 0.28, 0.63, face, 0.46, 0.86, 0.07);
       d.timber("#314f53", x + s * 0.27, 1.66, face, 0.48, 0.86, 0.06);
       d.timber("#b3d3cc", x + s * 0.27, 1.66, face + out * 0.05, 0.41, 0.76, 0.04);
     }
-    d.timber("#852728", x, 1.65, face + out * 0.09, 1.1, 0.044, 0.042);
+    d.timber("#216659", x, 1.65, face + out * 0.09, 1.1, 0.044, 0.042);
     d.bud(brass, x + 0.52, 1.04, face + out * 0.12, 0.073);
   }
 }
@@ -641,7 +634,8 @@ function doorTrim(d: Dressing, inside: boolean) {
 function lakeWall(d: Dressing) {
   // Actual openings, with the animated bay and cliffs visible beyond.
   for (const side of sides) {
-    d.timber(pine, side * 3.5, 0.4, 4.7, 5.6, 0.8, 0.22);
+    for (let i = 0; i < 5; i++)
+      d.timber(i % 2 ? "#e1dfd3" : "#e8e6dc", side * 3.5, 0.08 + i * 0.16, 4.7, 5.6, 0.16, 0.22);
     d.timber(flax, side * 3.5, 0.86, 4.7, 5.65, 0.11, 0.38);
     for (const x of [0.79, 2.56, 4.33, 6.1]) {
       d.timber(flax, side * x, 1.68, 4.7, 0.105, 1.66, 0.16);
@@ -654,20 +648,20 @@ function lakeWall(d: Dressing) {
 
 export function cottageExterior(group: THREE.Group, night: boolean) {
   const d = new Dressing(night);
-  const paint = "#316360",
-    trim = "#fff0ce",
-    roof = "#36454a";
+  const paint = "#e2e2d8",
+    trim = "#fff9ed",
+    roof = "#52565a";
   // Lapped cedar siding, stone foundation and a deep overhanging metal roof.
   d.box("#756d60", 0, -0.65, 0, 12.34, 1.4, 9.48);
   for (let i = 0; i < 16; i++) {
     const y = 0.12 + i * 0.175;
-    const tint = i % 2 ? paint : "#3a6b66";
+    const tint = i % 2 ? paint : "#d7d9d3";
     d.timber(tint, 0, y, -4.7, 12.46, 0.179, 0.23);
     for (const s of sides) d.timber(tint, s * 6.17, y, 0, 0.19, 0.179, 9.4);
   }
   for (let i = 0; i < 13; i++) {
     const length = 9.56 * (1 - i / 13);
-    d.timber(i % 2 ? paint : "#406c69", 0, 2.86 + i * 0.16, 0, 12.42, 0.17, length);
+    d.timber(i % 2 ? paint : "#d7d9d3", 0, 2.86 + i * 0.16, 0, 12.42, 0.17, length);
   }
   for (const s of sides) {
     const slope = s * 0.415;
@@ -684,7 +678,13 @@ export function cottageExterior(group: THREE.Group, night: boolean) {
   d.box(iron, 0.4, 5.61, -2.6, 0.99, 0.12, 0.99);
   d.box(iron, 0.4, 5.8, -2.6, 0.48, 0.3, 0.48);
   lakeWall(d);
-  d.box("#365958", 0, 1.66, 4.56, 12, 1.55, 0.06);
+  for (const s of sides) {
+    d.box(night ? "#fac280" : "#365660", s * 3.45, 1.66, 4.56, 5.35, 1.55, 0.06);
+    d.timber(trim, s * 3.44, 2.52, 4.87, 5.45, 0.2, 0.15);
+    lantern(d, s * 1.03, 1.8, 4.99);
+    d.timber(walnut, s * 2, 0.72, 5.01, 1.84, 0.21, 0.41);
+    for (let i = -2; i <= 2; i++) bouquet(d, s * 2 + i * 0.32, 0.79, 5.06, i % 2 ? madder : "#f9dc70");
+  }
   for (const x of [-4.62, 0.36, 3.74]) {
     d.box(night ? "#edb473" : "#284852", x, 1.52, -4.85, 1.73, 1.42, 0.09);
     for (const s of sides) {
@@ -720,35 +720,9 @@ export function cottagePorches(group: THREE.Group, night: boolean) {
     d.timber(walnut, x, -0.91, 8.02, 0.23, 1.88, 0.24);
   }
   d.timber(walnut, 0, -0.13, 8.15, 13.18, 0.26, 0.13);
-  // A short landing just above lake level gives the eye a foreground
-  // reference for the distance to the opposite escarpment.
-  const water = -CABIN.y;
-  for (let i = 0; i < 32; i++) d.timber(i % 3 ? "#a48563" : "#917457", -5, water + 0.46, 10 + i * 0.235, 1.72, 0.13, 0.231);
-  for (const s of sides) {
-    d.timber(walnut, -5 + s * 0.65, water + 0.29, 13.65, 0.14, 0.23, 7.57);
-    for (const z of [10.4, 13.6, 17]) {
-      const x = -5 + s * 0.83;
-      d.round("#745034", x, water + 0.08, z, 0.11, 0.13, 2.35);
-      d.round("#b58f66", x, water + 1.27, z, 0.11, 0.11, 0.035);
-      for (let j = 0; j < 3; j++) d.round(flax, x, water + 0.92 + j * 0.047, z, 0.123, 0.123, 0.043);
-    }
-  }
-  // Red cedar canoe tied alongside the landing, curved gunwales and two thwarts.
-  for (let i = -10; i < 10; i++) {
-    const t = i / 10,
-      u = (i + 1) / 10,
-      width = 0.49 * (1 - t * t),
-      z = 14.65 + t * 2.45;
-    const y = water + 0.14 + 0.24 * t ** 4,
-      rise = 0.24 * (u ** 4 - t ** 4);
-    d.timber(oak, -3.38, water + 0.06, z + 0.122, width * 2 + 0.014, 0.13, 0.25);
-    for (const s of sides) {
-      const dx = s * 0.49 * (t * t - u * u);
-      d.strake("#b12c22", -3.38 + s * width, y - 0.1, z, dx, rise, 0.245, 0.065, 0.49);
-      d.strake(flax, -3.38 + s * width, y + 0.15, z, dx, rise, 0.245, 0.079, 0.045);
-    }
-    if (Math.abs(i) === 5 || !i) d.timber(honey, -3.38, y + 0.09, z, width * 2, 0.055, 0.18);
-  }
+  // Shallow steps down to the front walk, on the landward side of the road.
+  for (let i = 0; i < 3; i++)
+    d.timber(i % 2 ? honey : oak, 0, -0.14 - i * 0.15, 8.38 + i * 0.35, 3.2, 0.15, 0.36);
   for (const s of sides) {
     for (const z of [5, 6.5, 8]) d.timber(oak, s * 6.45, 0.45, z, 0.13, 0.93, 0.13);
     d.timber(honey, s * 6.45, 0.94, 6.5, 0.18, 0.1, 3.2);

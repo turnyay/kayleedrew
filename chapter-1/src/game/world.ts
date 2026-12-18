@@ -49,8 +49,9 @@ export class World {
   readonly partner: THREE.Group;
   zone: ZoneId = "cottage";
   attract = false;
-  streetView = true;
+  streetView = false;
   private eyeFov = 81;
+  private roomFov = 78;
   private stride = 0;
   hover: { kind: CursorKind; label: string } | null = null;
   partnerVisible = false;
@@ -332,6 +333,11 @@ export class World {
       this.eyeFov = THREE.MathUtils.clamp(this.eyeFov + delta * 7, 42, 97);
       return;
     }
+    if (this.indoor) {
+      // The ceiling and walls already constrain the boom length.
+      this.roomFov = THREE.MathUtils.clamp(this.roomFov + delta * 7, 54, 96);
+      return;
+    }
     this.dist = Math.max(4.2, Math.min(14, this.dist + delta));
   }
 
@@ -408,26 +414,28 @@ export class World {
         this.exterior = this.zoneGroup;
         cottageExterior(this.exterior, this.time === "night");
         this.flowers(36, { minX: -6, maxX: 6, minZ: -5.85, maxZ: -5.24 }, (x) => Math.abs(x + 2.4) < 1.8);
-        // The dolostone beach continues on both sides of the deck.
-        for (const side of [-1, 1]) {
-          for (let i = 0; i < 28; i++) {
-            const x = side * (3.8 + i * 0.56),
-              z = 9.3 + Math.sin(i * 2.31) * 1.15 - side * i * 0.06;
-            const y = this.localY(x, z);
-            if (y < -3.3) continue;
-            this.wild.rock(x, y - 0.19, z, 0.56 + 0.29 * Math.sin(i * 4), 0.28 + 0.16 * Math.cos(i * 2), 0.47, true);
-          }
-        }
+        this.flowers(60, { minX: -6.3, maxX: 6.3, minZ: 8.4, maxZ: 9.2 }, (x) => Math.abs(x) < 1.9);
       });
       this.stage(PADS.cottage, () => {
         cottagePorches(this.zoneGroup, this.time === "night");
+        // Keep the view through the front windows even when the shell is hidden.
+        for (const [x, z, scale] of [
+          [-47, 30, 1], [-25, 30.5, 1.08], [-10, 30, 0.86], [13, 30.5, 1.06], [37, 29, 0.96],
+          [-32, 4, 1.2], [-10.4, 4.5, 1.13], [10.9, 5.2, 1.16], [7.5, -9.3, 1.3], [-9.6, -8.6, 1],
+        ]) this.maple(x, z, scale);
+        for (let i = -100; i < 100; i++) {
+          const x = i * 0.53;
+          if (Math.abs(x) < 3 || Math.abs(x + 19) < 2.5) continue;
+          const z = 20.65 - Math.max(0, x - 24.5) * 0.108;
+          this.wild.hedge(x, this.localY(x, z), z);
+        }
         for (const [key, door] of Object.entries(DOORS)) {
-          const panel = new THREE.Mesh(this.g(new THREE.BoxGeometry(1.34, 2.27, 0.38)), this.own(matte("#a6372c")));
+          const panel = new THREE.Mesh(this.g(new THREE.BoxGeometry(1.34, 2.27, 0.38)), this.own(matte("#236854")));
           panel.position.set(door.x, 1.19, door.z);
           this.hot(panel, {
             id: `door:${key}`,
             kind: "inspect",
-            label: key === "street" ? "Cottage door" : "Deck door",
+            label: key === "street" ? "Cottage door" : "Garden door",
             x: door.x,
             z: door.z,
           });
@@ -468,14 +476,14 @@ export class World {
   private arrive(key: Site) {
     // Local offsets, look azimuth, pitch and follow distance at each landing.
     const views: Partial<Record<Site, number[]>> = {
-      cottage: [-2.4, -11.5, Math.PI, 0.06, 4.3],
+      cottage: [0, 17.5, 0, 0.11, 4.5],
       cafe: [1, 5.2, 0.22, 0.1, 5.4],
       main: [0, 0, 3.55, 0.03, 5.9],
-      marina: [-2.2, 8, 0.35, 0.12, 5.9],
+      marina: [-2.2, 8, 0.87, 0.12, 5.9],
       lighthouse: [-7, 10, -0.5, -0.06, 7.1],
       beach: [0, 4, 0.13, 0.22, 5.2],
-      cave: [0.65, -5.1, 2.91, 0.2, 4.8],
-      lookout: [0.4, 1.46, 1.16, 0.28, 4.4],
+      cave: [0.65, -5.1, 3.09, 0.2, 4.8],
+      lookout: [0.4, 1.46, 0.46, 0.28, 4.4],
       bannister: [0, 0, 0.2, 0.22, 5.2],
       trailhead: [0, 3, 3.26, 0.1, 5.4],
     };
@@ -498,7 +506,7 @@ export class World {
     if (Math.hypot(x - PADS.lookout.x, z - PADS.lookout.z) < 65) return "lookout";
     if (x > 520 && z < 350) return "trail";
     if (x < 0 && z < -335) return "trail";
-    if (Math.hypot(x - CABIN.x, z - CABIN.z) < 21) return "cottage";
+    if (Math.hypot(x - CABIN.x, z - CABIN.z) < 42) return "cottage";
     if (z < 220 && x > -305) return "marina";
     return "downtown";
   }
@@ -760,7 +768,7 @@ export class World {
     const nz = this.pz + dz;
     if (Math.abs(nx - CABIN.x) < 10 && Math.abs(nz - CABIN.z) < 10) {
       const p = cabinLocal(nx, nz);
-      for (const key of ["street", "deck"] as const) {
+      for (const key of ["street", "garden"] as const) {
         const door = DOORS[key];
         const d = (p.z - door.z) * door.side;
         if (Math.abs(p.x - door.x) < 0.66 && (this.indoor ? d > -0.42 : d < 0.42) && Math.abs(d) < 0.55) {
@@ -798,7 +806,7 @@ export class World {
     if (h.id.startsWith("door:")) {
       if (this.indoor) return true;
       const local = cabinLocal(this.px, this.pz);
-      return h.id === "door:street" ? local.z < -4.7 : local.z > 4.7;
+      return h.id === "door:street" ? local.z > 4.7 : local.z < -4.7;
     }
     return this.roomTargets.has(h) === this.indoor;
   }
@@ -815,11 +823,12 @@ export class World {
     const door = DOORS[key],
       entering = !this.indoor;
     const direction = entering ? -door.side : door.side;
-    const p = cabinWorld(door.x, door.z + direction * (entering ? 1.1 : 1.35));
+    const clearance = this.streetView ? 1.35 : key === "street" ? (entering ? 2.65 : 3.25) : 2.15;
+    const p = cabinWorld(door.x, door.z + direction * clearance);
     // Keep the remainder of a guided walk if it passes through the street door.
     const onward = this.following ? this.route : [];
-    this.lookYaw = CABIN.yaw + (direction > 0 ? Math.PI : 0) + (entering && key === "street" ? 0.54 : 0);
-    this.lookPitch = entering ? 0.12 : key === "deck" ? 0.115 : 0.05;
+    this.lookYaw = CABIN.yaw + (direction > 0 ? Math.PI : 0) + (entering ? (key === "street" ? -0.16 : 0.54) : 0);
+    this.lookPitch = this.streetView ? 0.12 : entering ? 0.33 : 0.21;
     this.place(p.x, p.z, this.lookYaw + Math.PI);
     if (onward.length) this.follow(onward);
     this.doorCrossed = true;
@@ -838,7 +847,7 @@ export class World {
     const gy = this.foot(this.px, this.pz);
     const cam = this.camera.position;
     const eye = this.streetView && !this.attract;
-    const fov = eye ? this.eyeFov : 60;
+    const fov = eye ? this.eyeFov : this.indoor ? this.roomFov : this.camera.aspect < 0.75 ? 71 : 60;
     if (this.camera.fov !== fov) {
       this.camera.fov = fov;
       this.camera.updateProjectionMatrix();
@@ -848,10 +857,15 @@ export class World {
       cam.set(this.px, gy + 1.62 + this.stride, this.pz);
       this.camera.rotation.set(-this.lookPitch, this.lookYaw, 0, "YXZ");
     } else {
+      // Slightly off-centre follow framing leaves doors and clues ahead visible.
+      const shoulder = this.camera.aspect < 0.75 ? 0.32 : 0.58;
+      const aimY = gy + (this.indoor ? 1.12 : 1.29);
+      const distance = this.indoor ? Math.min(this.dist, 3.45) : this.dist;
+      this.aim.set(this.px, aimY, this.pz);
       cam.set(
-        this.px + Math.sin(this.lookYaw) * this.dist * cos,
-        gy + 1.55 + Math.sin(this.lookPitch) * this.dist,
-        this.pz + Math.cos(this.lookYaw) * this.dist * cos,
+        this.px + Math.sin(this.lookYaw) * distance * cos + Math.cos(this.lookYaw) * shoulder,
+        aimY + Math.sin(this.lookPitch) * distance,
+        this.pz + Math.cos(this.lookYaw) * distance * cos - Math.sin(this.lookYaw) * shoulder,
       );
       cam.y = Math.max(cam.y, this.foot(cam.x, cam.z) + 0.85);
       // A follow camera must stop at the first wall, from either side.
@@ -860,15 +874,16 @@ export class World {
           const t = i / 64;
           const p = cabinLocal(this.px + (cam.x - this.px) * t, this.pz + (cam.z - this.pz) * t);
           const blocked = this.indoor
-            ? Math.abs(p.x) > 5.8 || Math.abs(p.z) > 4.3 || (cam.y - gy - 1.55) * t > 0.96
+            ? Math.abs(p.x) > 5.8 || Math.abs(p.z) > 4.3 || (cam.y - aimY) * t > 1.35
             : Math.abs(p.x) < 6.6 && Math.abs(p.z) < 5.15;
           if (blocked) {
-            cam.lerp(this.aim.set(this.px, gy + 1.55, this.pz), 1 - (i - 1) / 64);
+            cam.lerp(this.aim, 1 - (i - 1) / 64);
             break;
           }
         }
       }
-      this.camera.lookAt(this.px, gy + 1.52, this.pz);
+      const depth = (cam.x - this.px) * Math.sin(this.lookYaw) + (cam.z - this.pz) * Math.cos(this.lookYaw);
+      this.camera.rotation.set(-Math.atan2(cam.y - aimY, Math.max(0.01, depth)), this.lookYaw, 0, "YXZ");
     }
     this.stars.position.copy(cam);
     this.starBright.position.copy(cam);
@@ -1117,6 +1132,13 @@ export class World {
     this.add(pole);
     this.add(face);
     this.hot(board, { id, kind, label, x, z, dir });
+  }
+
+  private maple(x: number, z: number, scale: number) {
+    const pad = this.currentPad, c = Math.cos(pad.yaw), s = Math.sin(pad.yaw);
+    const east = pad.x + x * c + z * s, south = pad.z + z * c - x * s;
+    if (this.land.onRoad(east, south) || this.land.insideBuilding(east, south) || inRoom(east, south)) return;
+    this.wild.maple(x, this.localY(x, z), z, scale);
   }
 
   private tree(x: number, z: number, cedar = false, blaze?: "white" | "blue", scale = 1) {
@@ -1485,7 +1507,8 @@ export class World {
     else this.post("Owen's board", "inspect:owen-sign", "inspect", 0, 0, "n");
     this.solid(2, 0.14, 0.54, this.paint("seat", TEX.wood(), 1, 1), -2, 0.49, 0);
     for (const x of [-2.8, -1.2]) this.solid(0.14, 0.45, 0.38, this.bootArt().iron, x, 0.24, 0);
-    this.tree(-4, 1, true, undefined, 1.5);
+    for (let i = 0; i < 6; i++) this.maple(-3.9 - i * 2.6, 1 - i * 6.2, 1.04 + (i % 3) * 0.13);
+    this.maple(4, 2, 0.95);
     this.pebbles(85, { minX: -5, maxX: 6, minZ: -5, maxZ: 3 });
   }
 
@@ -1505,6 +1528,7 @@ export class World {
     // The side trail runs along the foot of the dolostone face, across
     // Isthmus Bay from the much longer hike to the east-side lookout.
     for (const side of [-1, 1]) {
+      this.maple(side * 6.8, -5.8, 1.12);
       for (let i = 0; i < 4; i++) this.wild.rock(side * (2.7 + i * 1.4), -0.7, 2.1 + i * 0.36, 2, 4.6 - i * 0.44, 2.6, true);
       this.tree(side * 3.2, -2.5, false, side === 1 ? "white" : "blue", 1.5);
       this.tree(side * 4.9, -4.2, true, undefined, 1.1);
@@ -1617,7 +1641,7 @@ export class World {
       if (hit.hot.id.startsWith("door:"))
         return {
           kind: "walk",
-          label: this.indoor ? (hit.hot.id === "door:deck" ? "Step onto the deck" : "Exit to Bruin Street") : "Enter cottage",
+          label: this.indoor ? (hit.hot.id === "door:garden" ? "Step into the garden" : "Exit to Bruin Street") : "Enter cottage",
         };
       if (hit.hot.kind === "npc") return { kind: "talk", label: hit.hot.label };
       if (hit.hot.kind === "pickup") return { kind: "hand", label: hit.hot.label };

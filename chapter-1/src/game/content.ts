@@ -160,7 +160,7 @@ export function phoneHint(who: "chloe" | "sam", state: SaveState, tier: number):
   }
   const hints: Record<string, [string, string, string]> = {
     gear: [
-      "Chloe: Start at the red door on Bruin Street, detective.",
+      "Chloe: Look for the green door across Bruin Street from the rocky shore, detective.",
       "Chloe: Look at the table by the windows facing the water.",
       "Chloe: Pick up the purple trail pack. Your UV flashlight is in the side pocket.",
     ],

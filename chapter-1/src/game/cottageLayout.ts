@@ -1,10 +1,10 @@
 import { site } from "./geo";
 
-// The house faces Bruin Street at its arc-length midpoint. Local +Z looks
-// out over Isthmus Bay. The street and deck doors share one floor plan.
+// On the inland house footprint near the midpoint of Bruin Street.
+// Local +Z looks over the front porch, lawn, street and then Isthmus Bay.
 export const DOORS = {
-  street: { x: -2.4, z: -4.7, side: -1 },
-  deck: { x: 0, z: 4.7, side: 1 },
+  garden: { x: -2.4, z: -4.7, side: -1 },
+  street: { x: 0, z: 4.7, side: 1 },
 };
 export type Door = keyof typeof DOORS;
 const step = site("cottage");
@@ -12,9 +12,9 @@ const yaw = 2.089562755;
 const c = Math.cos(yaw),
   s = Math.sin(yaw);
 export const CABIN = {
-  x: step.x + 2.4 * c + 5.4 * s,
-  z: step.z - 2.4 * s + 5.4 * c,
-  y: 2.85,
+  x: step.x - 7 * s,
+  z: step.z - 7 * c,
+  y: 4.45,
   yaw,
   radius: 8,
   key: "cottage" as const,
@@ -38,10 +38,10 @@ export function inRoom(x: number, z: number) {
 /** Way out to the road from inside the cottage or behind the house. */
 export function porchPath(x: number, z: number) {
   const p = cabinLocal(x, z);
-  if (Math.abs(p.x) > 8 || p.z > 10 || p.z < -4.7) return [];
-  if (inRoom(x, z)) return [cabinWorld(-2.4, -3.6), step];
+  if (Math.abs(p.x) > 8 || p.z < -10 || p.z > 4.7) return [];
+  if (inRoom(x, z)) return [cabinWorld(0, 3.6), step];
   const side = p.x < 0 ? -7.3 : 7.3;
-  return [cabinWorld(side, Math.max(p.z, 5.6)), cabinWorld(side, -6.3)];
+  return [cabinWorld(side, Math.min(p.z, -6.4)), cabinWorld(side, 8.5)];
 }
 export type CottagePropKind =
   "bed" | "desk" | "fireplace" | "wardrobe" | "window" | "rug" | "clock" | "hooks" | "chair" | "corkboard" | "lamp";

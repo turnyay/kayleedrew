@@ -103,7 +103,7 @@ void main(){
   float c = noise(wave*.36+vec2(.12,t*.28));
   float chop = a*.35 + b*.24 + c*.41;
   vec3 deep = mix(vec3(.019,.071,.133),vec3(.029,.254,.445),uDay);
-  vec3 shallows = mix(vec3(.037,.226,.274),vec3(.11,.615,.606),uDay);
+  vec3 shallows = mix(vec3(.037,.226,.274),vec3(.14,.52,.568),uDay);
   vec2 uv = (p+vec2(1500.,3000.))/vec2(5000.,4000.);
   float coast = texture2D(uShore,vec2(uv.x,1.-uv.y)).r*255.;
   float nearShore = 1.-smoothstep(0.,56.,coast);
@@ -112,7 +112,10 @@ void main(){
   col += nearShore*uDay*(stones-.5)*vec3(.22,.26,.19);
   col += vec3(.1,.25,.29)*(chop-.45+swell*.046);
   float haze = smoothstep(150.,3300.,distanceToEye);
-  col += (1.-smoothstep(.2,3.+swell*.8,coast))*vec3(.28,.33,.32)*(.32+uDay*.68);
+  float shallowsEdge = 1.-smoothstep(.25,8.+swell,coast);
+  vec3 wetStone = vec3(.45,.485,.45) + (stones-.5)*.4 + (chop-.5)*.16;
+  col = mix(col,wetStone,shallowsEdge*.78*uDay);
+  col += (1.-smoothstep(.15,1.4+swell*.45,coast))*vec3(.19,.21,.22)*(.32+uDay*.68);
   vec3 sky = horizon(exp(-2.2*length(dir-sun)));
   col = mix(col,sky,.32*pow(1.-abs(dir.y),4.)+.53*haze);
   float sparkle = exp(-abs(dir.y+sun.y)*3.)*exp(-pow(abs(dot(dir.xz,vec2(sun.z,-sun.x)))*6.,1.35));

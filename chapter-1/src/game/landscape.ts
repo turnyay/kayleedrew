@@ -3,6 +3,7 @@ import { loadGeo, metres, site, type GeoCollection, type Site } from "./geo";
 import { Wilds, rng } from "./wilds";
 import { buildVillage } from "./village";
 import { CABIN, cabinLocal } from "./cottageLayout";
+import { dressBruin, shingleTexture } from "./shore";
 
 export const LAKE = 176.15;
 export const LIMITS = { minX: -1460, maxX: 3460, minZ: -2960, maxZ: 960 };
@@ -80,6 +81,7 @@ function groundMaterial(maps: Record<string, T.Texture>) {
   const mat = new T.MeshLambertMaterial({ vertexColors: true });
   mat.onBeforeCompile = (shader) => {
     for (const [name, value] of Object.entries(maps)) shader.uniforms[name] = { value };
+    shader.uniforms.bruin = { value: new T.Vector4(CABIN.x, CABIN.z, Math.cos(CABIN.yaw), Math.sin(CABIN.yaw)) };
     shader.vertexShader =
       "varying vec3 land, slope;\n" +
       shader.vertexShader.replace(
@@ -92,7 +94,8 @@ function groundMaterial(maps: Record<string, T.Texture>) {
     shader.fragmentShader =
       `
       varying vec3 land, slope;
-      uniform sampler2D routes, limestone, loam, trail, turf;
+      uniform sampler2D routes, limestone, loam, trail, turf, shingle;
+      uniform vec4 bruin;
     ` +
       shader.fragmentShader.replace(
         "#include <color_fragment>",
@@ -119,6 +122,36 @@ function groundMaterial(maps: Record<string, T.Texture>) {
       float track = smoothstep(.12,.72,route.g+soil.r*.34);
       base = mix(base,grit*vec3(1.1,.94,.73),track*(1.-vColor.g)*(1.-cliff));
       base = mix(base,vec3(.125,.13,.135)*(.8+grit.g),smoothstep(.21,.69,route.r));
+      // Bruin's unmarked lane is narrower and paler than the county road.
+      vec2 lot = mat2(bruin.z,bruin.w,-bruin.w,bruin.z)*(p-bruin.xy);
+      float across = lot.y - 17.5 + max(0.,lot.x-24.5)*.108;
+      float block = smoothstep(-108.,-97.,lot.x)*(1.-smoothstep(109.,118.,lot.x));
+      if(block>0. && across > -10. && across < 42.){
+        float edge = abs(across)+.25*(grit.g-.5);
+        vec3 lawn = grass * vec3(.93,1.22,1.08);
+        vec3 gravel = vec3(.37,.355,.33)*(.68+grit.r*.66);
+        vec3 verge = mix(gravel,lawn,smoothstep(1.72,2.3,edge));
+        float path = (1.-smoothstep(.80,1.06,abs(lot.x)))*(1.-smoothstep(-2.1,-1.65,across));
+        verge = mix(verge,grit*1.85,path);
+        float bank = smoothstep(1.97,2.38,land.y+.25*(grit.r-.4));
+        vec3 cobbles = texture2D(shingle,p*.23).rgb*(.77+.54*grit.r);
+        cobbles *= mix(.52,1.,smoothstep(.06,.62,land.y));
+        verge = mix(verge,cobbles,smoothstep(4.,8.,across)*(1.-bank));
+        base = mix(base,verge,block*smoothstep(-10.,-9.,across));
+      }
+      float park = 1.-smoothstep(24.,36.,distance(p,vec2(-160.,170.)));
+      base = mix(base,texture2D(shingle,p*.29).rgb,park*(1.-smoothstep(.85,1.35,land.y)));
+      // Paved marina apron running parallel to the angled access road.
+      vec2 pier = mat2(.887,-.461,.461,.887)*(p-vec2(51.,-78.));
+      if(abs(pier.x-18.)<53. && abs(pier.y+6.)<19. && land.y>1.55){
+        vec3 asphalt = vec3(.126,.133,.15)*(.72+grit.r*.72);
+        float line = abs(fract(pier.x/2.8)-.5)*2.8;
+        float bay = abs(pier.y+6.);
+        if(bay>4. && bay<9.3 && pier.x>3. && pier.x<61.)
+          asphalt = mix(asphalt,vec3(.78),1.-smoothstep(.04,.04+fwidth(line),line));
+        if(pier.y>3.6 && pier.y<6.1) asphalt = vec3(.46,.455,.421)*(.8+grit.r*.45);
+        base = mix(base,asphalt,smoothstep(1.55,1.78,land.y));
+      }
       diffuseColor.rgb *= base*vColor.b;
     `,
       );
@@ -154,7 +187,7 @@ export class Landscape {
     maps: Record<string, T.Texture>,
   ) {
     this.stone = maps.limestone;
-    const mat = groundMaterial(maps);
+    const mat = groundMaterial({ ...maps, shingle: shingleTexture() });
     for (let step = 2; step <= 128; step *= 2) {
       const mesh = new T.Mesh(new T.BufferGeometry(), mat);
       mesh.receiveShadow = step === 2;
@@ -163,6 +196,7 @@ export class Landscape {
     }
     this.group.add(this.wood, this.detail);
     this.insideBuilding = buildVillage(this.group, geo, (x, z) => this.ground(x, z));
+    dressBruin(this.group, (x, z) => this.ground(x, z));
     for (const { properties, geometry } of geo.features) {
       if (properties.kind === "street" && geometry.type === "LineString") {
         // Reserve pavement plus enough space for roots and the widest branches.
@@ -216,7 +250,7 @@ export class Landscape {
       if (d > pad.radius + 6) continue;
       let blend = T.MathUtils.smoothstep(d, pad.radius, pad.radius + 6);
       if (pad.key === "cottage") {
-        // Preserve the narrow strip of shoreline beyond the raised deck.
+        // Feather the foundation into the sloping lawn before Bruin Street.
         const local = cabinLocal(x, z);
         blend = T.MathUtils.smoothstep(Math.max(Math.abs(local.x) - 6.7, Math.abs(local.z) - 5.6), 0, 3);
       }
@@ -244,6 +278,8 @@ export class Landscape {
     if (Math.abs(x - CABIN.x) < 12 && Math.abs(z - CABIN.z) < 12) {
       const p = cabinLocal(x, z);
       if (Math.abs(p.x) < 6.7 && p.z >= -6.3 && p.z <= 8.2) return CABIN.y + 0.06;
+      if (Math.abs(p.x) < 6.7 && p.z > 8.2 && p.z < 9.45)
+        return T.MathUtils.lerp(CABIN.y + 0.06, this.ground(x, z), (p.z - 8.2) / 1.25);
     }
     const y = this.ground(x, z);
     if (y >= 0.6 || x < -110 || x > 185 || z < -115 || z > 50) return y;
@@ -259,6 +295,8 @@ export class Landscape {
     return this.heights[this.index(x, z) + 2];
   }
   private clear(x: number, z: number) {
+    if (x > 8 && x < 126 && z > -119 && z < -43) return true;
+    if (Math.hypot(x - CABIN.x, z - CABIN.z) < 18) return true;
     // Allow a verge around rasterized road edges so the grass and canopy
     // don't grow through the pavement and kerbs along Main Street.
     const i = Math.floor((z + 3000) * 0.8) * 4000 + Math.floor((x + 1500) * 0.8);
@@ -270,8 +308,7 @@ export class Landscape {
     return (
       this.clear(x, z) ||
       this.onRoad(x, z) ||
-      (x > -105 && x < 195 && z > -160 && z < 55) ||
-      Math.hypot(x - CABIN.x, z - CABIN.z) < 18
+      (x > -105 && x < 195 && z > -160 && z < 55)
     );
   }
 
@@ -358,7 +395,7 @@ export class Landscape {
       3300,
       [tx - 23, tx + 23, tz - 23, tz + 23],
       (a, b) => this.ground(a, b),
-      (a, b) => this.clear(a, b) || this.ground(a, b) < 0.32,
+      (a, b) => this.clear(a, b) || this.ground(a, b) < 2.23,
     );
     wild.finish(this.detail, time);
   }
@@ -366,7 +403,21 @@ export class Landscape {
   private forest(cx: number, cz: number, time: { value: number }) {
     // Reuse full-size models instead of re-rolling nearby tree geometry
     // whenever the moving grass patch changes cells.
-    if (!this.conifers.length)
+    if (!this.conifers.length) {
+      // Mixed canopy and exposed limestone on the first bend beyond McCurdy.
+      const entry = site("trailhead"), edge = new Wilds(this.stone);
+      for (const side of [-1, 1]) {
+        for (let i = 0; i < 4; i++) {
+          const z = entry.z + 12 + i * 5 + side;
+          const x = entry.x + 0.8 + side * (3.6 + (i % 2) * 1.4);
+          if (this.treeClearance(x, z) || this.insideBuilding(x, z)) continue;
+          edge.maple(x, this.ground(x, z), z, 0.85 + i * 0.09);
+          const lip = x - side;
+          edge.rock(lip, this.ground(lip, z) - 0.39, z, 0.9, 0.74, 1.25, i % 2 === 0);
+          edge.hedge(x, this.ground(x, z - 1), z - 1);
+        }
+      }
+      edge.finish(this.group, time);
       for (const cedar of [false, true]) {
         const model = new T.Group(),
           wild = new Wilds(this.stone);
@@ -380,6 +431,7 @@ export class Landscape {
         });
         this.conifers.push({ parts, height });
       }
+    }
     for (const { parts } of this.conifers) for (const part of parts) part.count = 0;
     const old = this.wood.children[0] as T.InstancedMesh | undefined;
     old?.dispose();

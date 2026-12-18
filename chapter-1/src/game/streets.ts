@@ -372,7 +372,41 @@ export function buildStreets(group: THREE.Group, geo: GeoCollection, floor: (x: 
     const e = avenue.find((r) => z >= r.a.z && z < r.b.z);
     return e && { e, d: (z - e.a.z) / e.dz };
   }
+  // The overhead lines on Bruin run along the bay side of the narrow lane.
+  function cable(tile: Batch, start: THREE.Vector3, end: THREE.Vector3) {
+    let a = start;
+    for (let j = 1; j <= 8; j++) {
+      const t = j / 8, b = start.clone().lerp(end, t);
+      b.y -= 3 * t * (1 - t);
+      tile.rod(a, b, 0.019, iron, 3);
+      a = b;
+    }
+  }
   let previous: THREE.Vector3[] = [];
+  for (const e of edges.filter(e => e.name === "Bruin Street")) {
+    const shore = e.dz < 0 ? -1 : 1;
+    for (let d = 12; d < e.length; d += 34) {
+      const base = ground(e, d, 3.48 * shore, 0);
+      const tile = batch(base), { at, box } = frame(tile, base, e);
+      tile.rod(at(0, -0.3), at(0, 7.95), 0.13, 0x786755, 8);
+      box(0, 7.62, 0, 1.43, 0.11, 0.12, 0x695440);
+      previous = [-0.56, 0.56, 0].map((x, i) => {
+        const h = i === 2 ? 5.6 : 7.81;
+        box(x, h - 0.08, 0, 0.1, 0.2, 0.1, iron);
+        const end = at(x, h);
+        if (previous[i]) cable(tile, previous[i], end);
+        return end;
+      });
+    }
+    if (e.length > 120) {
+      for (const [d, paint] of [[68, 0x9e3631], [92, 0xd2d5ca], [121, 0x344657]]) {
+        const base = ground(e, d, -5.1 * shore, 0.03);
+        const grade = (ground(e, d + 1.4, -5.1 * shore, 0).y - ground(e, d - 1.4, -5.1 * shore, 0).y) / 2.8;
+        car(batch(base), base, e, 1, grade, paint, d !== 121);
+      }
+    }
+  }
+  previous = [];
   for (let z = -42; z < 580; z += 36) {
     const station = along(z);
     if (!station) continue;
@@ -386,16 +420,7 @@ export function buildStreets(group: THREE.Group, geo: GeoCollection, floor: (x: 
     const wires = [-0.98, 0.98].map((x, i) => {
       box(x, 8.74, 0, 0.11, 0.21, 0.11, iron);
       const end = at(x, 8.85);
-      if (previous.length) {
-        let a = previous[i];
-        for (let j = 1; j <= 8; j++) {
-          const t = j / 8,
-            b = previous[i].clone().lerp(end, t);
-          b.y -= 3 * t * (1 - t);
-          tile.rod(a, b, 0.019, iron, 3);
-          a = b;
-        }
-      }
+      if (previous[i]) cable(tile, previous[i], end);
       return end;
     });
     previous = wires;

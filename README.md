@@ -40,16 +40,16 @@ npm start
 
 ### How to play
 
-- **Start on Bruin Street.** Walk up to the red door or tap it to enter Kaylee's cottage. The purple trail pack is on the table. The opposite door leads to a deck overlooking Isthmus Bay. The cottage has its own interior; the rest of the outdoor world stays continuous.
+- **Start on Bruin Street.** Walk up to the green door or tap it to enter Kaylee's cottage. The purple trail pack is on the table. The back door leads to the garden. From the front porch, cross the road and follow the break in the hedge down to the limestone shore of Isthmus Bay.
 - **Junior Detective** keeps an interactive task checklist and generous hints from Chloe and Sam.
 - **Senior Detective** hides the checklist, tightens puzzle tolerances, and makes the café rush a little meaner.
-- **Desktop:** start at eye level. Walk with `WASD` or arrow keys, hold `Shift` to run, drag to look around, and scroll to zoom. Click to walk, investigate, collect or talk. `V` toggles third person, `E` interacts, `I` opens the kit, `M` the map, `N` the notebook, `P` the phone, and `T` winds the clock.
+- **Desktop:** start in third person. Walk with `WASD` or arrow keys, hold `Shift` to run, drag to look around, and scroll to zoom. Click to walk, investigate, collect or talk. `V` switches between third person and first person, `E` interacts, `I` opens the kit, `M` the map, `N` the notebook, `P` the phone, and `T` winds the clock.
 - **Phone and tablet:** tap the ground to walk or use the forward arrow for ten metres at a time. Drag to look, pinch or use the zoom buttons, tap **1st / 3rd** to change perspective, and use Kit and Bag for the other controls.
 - **Try a continuous hike:** tap the round minimap, select **Main Street**, and press **Walk**. Once there, select **Lion's Head Lookout** and press **Walk** again. The gold line follows mapped streets and trails. Use **Stop** or take over manually at any time. **Go** is a separate fast-travel shortcut unlocked by story progress. Custom waypoints off the network may require manual navigation.
 - The cottage **wardrobe mirror**, the portrait on your kit, and your partner's view all show the outfit you have equipped.
 - Stepping into a sinkhole, walking off the bluff, or forcing the vault brings up a **Second Chance** instead of ending the story.
 
-The cottage is fictional. Its front step is mapped near the midpoint of Bruin Street on the water side. `chapter-1/src/game/cottageLayout.ts` defines the orientation, doorways and furniture coordinates.
+The fictional cottage replaces a mapped house on the inland side of Bruin Street near its midpoint. `chapter-1/src/game/cottageLayout.ts` defines the orientation, doorways and furniture coordinates.
 
 ## Project layout
 

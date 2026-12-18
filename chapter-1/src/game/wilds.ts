@@ -139,9 +139,30 @@ function spray() {
   return needles;
 }
 
+let leafMap: T.CanvasTexture | undefined;
+function leafCluster() {
+  if (leafMap) return leafMap;
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = 128;
+  const ctx = canvas.getContext("2d")!, r = rng(3523);
+  // Overlapping leaflets with a broken silhouette and a sunlit upper edge.
+  for (let i = 0; i < 560; i++) {
+    const a = r() * tau, radius = 57 * Math.pow(r(), 0.63);
+    const x = 64 + radius * cos(a), y = 64 + radius * sin(a);
+    ctx.fillStyle = `hsl(66 12% ${42 + r() * 42 + (64 - y) * 0.24}%)`;
+    ctx.beginPath();
+    ctx.ellipse(x, y, 3 + 4 * r(), 2 + r() * 2, a + r() * 2, 0, tau);
+    ctx.fill();
+  }
+  leafMap = new T.CanvasTexture(canvas);
+  leafMap.colorSpace = T.SRGBColorSpace;
+  return leafMap;
+}
+
 export class Wilds {
   private wood = new Batch();
   private foliage = new Batch();
+  private leaves = new Batch();
   private grass = new Batch();
   private stone = new Batch();
   private random = rng(599);
@@ -153,7 +174,42 @@ export class Wilds {
     this.wood.add(group, undefined, true, undefined, true);
     this.stone.add(group, this.surface);
     this.foliage.add(group, spray(), true, time, true);
+    if (this.leaves.positions.length) this.leaves.add(group, leafCluster(), true, time, true);
     this.grass.add(group, undefined, false, time);
+  }
+
+  private cluster(x: number, y: number, z: number, size: number, color: T.Color) {
+    const shadow = color.clone().multiplyScalar(0.46);
+    for (let i = 0; i < 3; i++) {
+      const angle = i * tau / 3 + 0.2;
+      const point = (u: number, v: number): Point => [
+        x + size * (u * cos(angle) + v * sin(angle) * 0.44),
+        y + size * v * 0.82,
+        z + size * (u * sin(angle) - v * cos(angle) * 0.44),
+      ];
+      this.leaves.quad(point(-1,-1), point(1,-1), point(1,1), point(-1,1), shadow, color);
+    }
+  }
+
+  hedge(x: number, y: number, z: number) {
+    this.cluster(x, y + 0.24, z, 0.85, new T.Color("#96a849").multiplyScalar(0.75 + this.random() * 0.5));
+  }
+
+  maple(x: number, y: number, z: number, size: number) {
+    const r = this.random, bark = new T.Color("#665447");
+    const fork: Point = [x + 0.19 * size, y + 2.65 * size, z];
+    this.wood.rod([x, y - 0.3, z], fork, 0.28 * size, 0.17 * size, bark, 8);
+    const green = new T.Color("#64823a").lerp(new T.Color("#b7bd4f"), r() * 0.57);
+    for (let j = 0; j < 10; j++) {
+      const angle = j * 2.4, radius = size * (2.72 - j * 0.25);
+      const tip: Point = [x + radius * cos(angle), y + size * (4.3 + j * 0.36), z + radius * sin(angle)];
+      this.wood.rod(fork, tip, 0.106 * size, 0.035 * size, bark, 5);
+      for (let k = 0; k < 8; k++) {
+        const shift = () => (r() - 0.5) * 2.32 * size;
+        this.cluster(tip[0] + shift(), tip[1] + shift(), tip[2] + shift(),
+          (1 + r() * 0.83) * size, green.clone().multiplyScalar(0.7 + r() * 0.7 + j * 0.042));
+      }
+    }
   }
 
   tree(x: number, y: number, z: number, s: number, cedar: boolean) {
