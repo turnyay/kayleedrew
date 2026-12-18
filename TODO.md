@@ -33,6 +33,7 @@ Lion's Head, Ontario (`44.985°N, 81.253°W`). Bruce Peninsula, Isthmus Bay, Nia
 - [x] Interactive map / fast-travel panel of the real town layout
 - [x] Smooth walking inside each zone and paths between vantage points
 - [x] Procedural textures, warm light, turquoise Georgian Bay water, pines and cedars, skybox
+- [x] Photographic pass: real shadows without a dark disk, fresnel bay water, white pine and cliff cedar, stratified limestone, Golden Afternoon and a readable Starlight Night
 - [x] **Kaylee's Cottage** — bay window, wardrobe mirror, corkboard, vintage alarm clock, trail gear, customizable cottage layout
 - [x] **Downtown Lion's Head** — Main Street storefronts, wooden signs, benches, café
 - [x] **Marina, harbour, and lighthouse** — boardwalk, boats, white-and-red lighthouse with a rotating night beam, Beach Park
@@ -62,6 +63,7 @@ Lion's Head, Ontario (`44.985°N, 81.253°W`). Bruce Peninsula, Isthmus Bay, Nia
 - [x] Detective notebook — clues, interviews, bearings, and the Junior task checklist
 - [x] Golden Afternoon / Starlight Night via the cottage alarm clock
 - [x] Night changes the light, the lighthouse beam, the stars, who is outside, and which clues exist
+- [x] Case notes in the cottage, on Main Street, at the harbour wreck, on the blaze margin, and at the alcove, one story about the Merry Widow and the Lion's Crest
 - [x] Second Chance after a sinkhole, the cliff edge, or the vault trap
 
 ### Co-op and audio

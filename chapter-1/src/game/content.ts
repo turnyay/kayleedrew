@@ -236,62 +236,171 @@ export function vaultBlockers(state: SaveState): string[] {
   return missing;
 }
 
-export function inspectCopy(id: string, state: SaveState): { title: string; body: string } {
+export type InspectPage = { title: string; body: string; note?: Note };
+
+const WRECK_BODY =
+  "November 1887. The schooner Merry Widow, loaded with grain and a winter's stores, struck the lion's brow in a northwest blow. The harbour light held. Keeper Mara Hargreave brought the crew ashore and, the margin says, one chest she refused to call cargo. She marked a cache on the bluff with the Lion's Crest and wrote the bakery, not the harbour office.";
+
+function page(title: string, body: string, noteId?: string): InspectPage {
+  return noteId ? { title, body, note: { id: noteId, title, body } } : { title, body };
+}
+
+export function inspectCopy(id: string, state: SaveState): InspectPage {
+  const junior = state.mode === "junior";
   switch (id) {
-    case "corkboard":
-      return {
-        title: "Corkboard",
-        body: "String runs from a sketch of the bluff to a pin in the harbour. In the margin, your handwriting: start with the trail pack. The crest can wait until you have something to hold.",
-      };
+    case "corkboard": {
+      if (state.puzzles.includes("vault")) {
+        return page(
+          "Corkboard",
+          "The string has gone slack. Dock, cave, bakery, blazes, and the pole star all meet on one pin: the Lion's Crest cache. Mara's letter is the last thing on the board, and it asks for nothing else.",
+          "cork-end",
+        );
+      }
+      if (state.puzzles.includes("cipher")) {
+        return page(
+          "Corkboard",
+          "You have pinned the postcard beside the harbour string. In your handwriting: PRISM UNDER THE LAMP. The crest's three whiskers were the shift. Night, violet light, and the lighthouse still owe you the glass.",
+          "cork-prism",
+        );
+      }
+      if (state.items.includes("torn-chart")) {
+        return page(
+          "Corkboard",
+          "The lion sketch now has a torn chart beside it. Williams Cave was a shelf, not a tomb. Next string runs to the harbour dock: sight the brow the way Mara drew it, then let Hugh open the wreck book.",
+          "cork-chart",
+        );
+      }
+      return page(
+        "Corkboard",
+        "String runs from a sketch of the bluff to a pin in the harbour. In the margin, your handwriting: start with the trail pack. The Lion's Crest can wait until you have something to hold.",
+        "cork-start",
+      );
+    }
     case "window":
-      return {
-        title: "Bay window",
-        body: "Isthmus Bay in the afternoon is a tray of turquoise. The escarpment is a dark lion on the far side of the village, chin down, brow up.",
-      };
+      return page(
+        "Bay window",
+        "Isthmus Bay in the afternoon is a tray of turquoise under a haze of warm air. The escarpment is a dark lion on the far side of the village, chin in the water, brow lifted toward the lookout. At night the same profile is only a cutout against the stars, and the harbour lamp draws a slow line across it.",
+      );
+    case "hearth":
+      return page(
+        "Stone hearth",
+        "Limestone from the same escarpment, laid up as a cottage hearth. In the mortar, scratched small and careful: MH 1887. The village tells the keeper's story sideways. The stone tells it in her own hand.",
+        "hearth",
+      );
+    case "blotter":
+      return page(
+        "Blotter",
+        "Your own handwriting, from before the case had teeth: the bluff has a profile if you stand on the harbour dock. Start with the pack by the door. The town will argue about the Merry Widow and the crest. Let it.",
+        "blotter",
+      );
+    case "cafe-frame":
+      return page(
+        "Hargreave photograph",
+        "A woman in a keeper's coat, a lion pin at her collar, Isthmus Bay behind her in hard summer light. Nora's pencil on the mat: M. Hargreave, 1887. Do not sell. The same lion is stamped on the chart, the postcard, and the wreck book's margin.",
+        "cafe-frame",
+      );
+    case "wreck":
+      return page("Merry Widow piling", WRECK_BODY, "wreck");
     case "lamp-plaque":
       return {
         title: "Under the lamp",
         body: state.puzzles.includes("cipher")
           ? state.time === "night"
             ? state.uvOn
-              ? "Violet light finds a seated prism in a chipped socket. It's yours to take."
-              : "Something glints. Daylight white won't wake it. The violet lamp will."
-            : "The gallery is all glare. Wind the cottage clock and come back under the stars."
-          : "A chipped socket under the lamp. It means nothing until the postcard does.",
+              ? "Violet light finds a seated prism in a chipped socket under the red lantern. The postcard was telling the truth. It's yours to take."
+              : "Something sits in the socket. Daylight white and the beam's gold won't wake it. The violet lamp will."
+            : "The gallery is all glare off the bay. Wind the cottage clock and come back when the lantern is the brightest thing on the harbour."
+          : "A chipped socket under the lamp, the size of a heavy prism. It means nothing until Mara's postcard does.",
       };
     case "owen-sign":
-      return {
-        title: "Owen's board",
-        body: "Back at first light. The blazes don't wander. The sinkholes don't either. — O. Redpath",
-      };
+      return page(
+        "Owen's board",
+        "Back at first light. The blazes don't wander. The sinkholes don't either. White is the way home. — O. Redpath",
+      );
     case "priya-sign":
-      return {
-        title: "Bayside Astronomy",
-        body: "Star talk after dusk. If the sun is in your way, the cottage clock isn't.",
-      };
+      return page(
+        "Bayside Astronomy",
+        "Star talk after dusk, when the beam can be a pointer. If the sun is in your way, the cottage clock isn't. Declination on this shore is a westing, not a wish.",
+      );
     case "sink-sign":
-      return {
-        title: "Pothole",
-        body: "Limestone sink. It looks like a shortcut and it is not. Owen was not being poetic.",
-      };
+      return page(
+        "Pothole",
+        "Limestone sink. It looks like a shortcut into the escarpment and it is a drop. Owen was not being poetic, and a Second Chance is not a path.",
+      );
+    case "cave-mouth":
+      return page(
+        "Williams Cave",
+        "Not a cavern. A crease in the escarpment where surveyors, and later a keeper, left what they needed found. The compass and the torn Lion's Crest chart sit on the sill in front of the mouth. The dark behind the lip is rock, not a door.",
+        "cave-mouth",
+      );
+    case "blaze-margin":
+      return page(
+        "Blaze margin",
+        junior
+          ? "Painted in the margin and repainted in Owen's hand: white stays on the main trail, blue steps off, a stack turns and the top blaze leans. Your chart's smudged last square is the single white that brings you home. Read in order: white, left turn, blue, blue turn, white."
+          : "Painted in the margin and repainted in Owen's hand: white is home, blue is a choice, a stack turns and the top mark leans. The smudged last square was never a lost trail. It is the walk back.",
+        junior ? "blaze-margin-junior" : "blaze-margin",
+      );
     case "view-plaque":
-      return {
-        title: "Lookout plaque",
-        body: "Two hundred feet above Georgian Bay. North along the cliffs: Cape Dundas, then Cabot Head at the tip of the peninsula. The lion's brow is the rock under your boots. The gap in the rail is not a path.",
-      };
+      return page(
+        "Lookout plaque",
+        "Two hundred feet above Georgian Bay. North along the cliffs: Cape Dundas, then Cabot Head at the tip of the peninsula. The lion's brow is the rock under your boots. The gap in the rail is the bay, not a path.",
+        "view-plaque",
+      );
+    case "star-plate":
+      if (state.time !== "night") {
+        return page(
+          "Star plate",
+          "A brass plate set into the lookout stone, cut to be read when the beam is the only lamp. Sun and dew blank it. Wind the cottage clock if you want the sky to speak.",
+        );
+      }
+      if (junior || state.flags.includes("priya-met")) {
+        return page(
+          "Star plate",
+          `The beam pauses on the lion's brow and moves on. Declination at Lion's Head pulls the needle about nine degrees west, so true north reads ${stars}° magnetic. Mara's order for the cache is the harbour, then the trail, then this star.`,
+          "star-plate",
+        );
+      }
+      return page(
+        "Star plate",
+        "The beam pauses on the lion's brow and moves on. The needle is not the pole — declination on this shore pulls west. Mara's order was the dock, then the trail, then the sky. Let the astronomer say when the plate is allowed to become a number.",
+        "star-plate-senior",
+      );
+    case "alcove":
+      if (state.puzzles.includes("vault")) {
+        return page(
+          "Alcove",
+          "The shutter stands open on a freshwater pearl and Mara's December letter. The crest was a promise to the next person who would rather understand the bluff than own it. The rail gap is still two hundred feet of bay. Leave it that way.",
+          "alcove-open",
+        );
+      }
+      if (vaultBlockers(state).length === 0) {
+        return page(
+          "Alcove",
+          junior
+            ? `The rings are awake. Seat the prism, then harbour ${harbour}°, trail ${trail}°, and the pole at ${stars}°. Mara wanted the cache found, not forced.`
+            : "The rings are awake. Seat the prism and give them the three bearings in the order Priya kept: harbour, trail, then the pole. Forcing the shutter is how the escarpment keeps a secret.",
+          "alcove-ready",
+        );
+      }
+      return page(
+        "Alcove",
+        "A shuttered seam in the escarpment, lion-scratched around three rings and a socket the size of a lamp prism. The rail gap beside it is Georgian Bay, two hundred feet down. That is not the door.",
+        "alcove-shut",
+      );
     case "chart-read":
       return {
         title: "Torn chart",
         body: state.uvOn
-          ? "Under violet light the blazes appear: a white, a left-hand turn, a blue, a blue turn, and a smudge where the last mark should be."
-          : "The blaze row is sun-bleached. The lion crest is still stamped in the corner.",
+          ? "Under violet light the blazes appear: a white, a left-hand turn, a blue, a blue turn, and a smudge where the last mark should be. The Lion's Crest is stamped in the corner, the same lion as the bakery frame and the wreck book."
+          : "The blaze row is sun-bleached. The Lion's Crest is still stamped in the corner, whiskers and all. Violet light is what Mara trusted with the rest.",
       };
     case "log-read":
-      return { title: "Harbour log", body: ITEM_META["harbour-log"].blurb };
+      return page("Harbour log, 1887", `${WRECK_BODY} Harbour bearing locked at ${harbour}°. The trail and the stars still owe the cache a number.`);
     case "letter":
       return {
         title: "Mara's letter",
-        body: "December 1887. If you are reading this, you looked at the lion the way I did — from the dock, from the trail, and from the winter stars. The bay took the Merry Widow and spared the light. This heart is a freshwater pearl, and it belongs to the next person who would rather understand a place than own it. Leave the bluff kinder than you found it. — Mara Hargreave, keeper.",
+        body: "December 1887. If you are reading this, you looked at the lion the way I did — from the dock, from the trail, and from the winter stars. The bay took the Merry Widow and spared the light. The prism, the blazes that bring a person home, and the crest I sent the bakery were never three secrets. They were one. This heart is a freshwater pearl, and it belongs to the next person who would rather understand a place than own it. Leave the bluff kinder than you found it. — Mara Hargreave, keeper.",
       };
     default:
       return { title: "Noted", body: "You file it away." };
@@ -301,57 +410,73 @@ export function inspectCopy(id: string, state: SaveState): { title: string; body
 export function npcDialog(id: string, state: SaveState): DialogNode {
   const junior = state.mode === "junior";
   if (id === "hugh") return hugh(state, junior);
-  if (id === "nora") return nora(state);
-  if (id === "owen") return owen(state);
+  if (id === "nora") return nora(state, junior);
+  if (id === "owen") return owen(state, junior);
   return priya(state, junior);
 }
 
+const wreckNote: Note = { id: "wreck", title: "The Merry Widow", body: WRECK_BODY };
+
 function hugh(state: SaveState, junior: boolean): DialogNode {
+  const sightNote: Note = {
+    id: "hugh",
+    title: "Hugh's sight line",
+    body: junior
+      ? `From the harbour dock, the lion's brow bears ${harbour}°. That is Bearing 1. The wreck book comes after the notch agrees.`
+      : "From the harbour dock, sight the lion's brow. It sits a shade south of east, where the escarpment takes the bay. The compass notch will agree when you are honest.",
+  };
+  const teach: DialogNode["choices"][number] = {
+    label: "Teach me the sight.",
+    action: { flag: "hugh-taught", note: sightNote },
+    then: {
+      speaker: "Captain Hugh MacLeod",
+      text: "There. Line the brow up in the notch and lock the dial. The wreck book can wait until the bearing is yours. She numbered the harbour first for a reason.",
+      choices: [
+        { label: "Open the compass.", action: { puzzle: "compass" } },
+        { label: "In a minute." },
+      ],
+    },
+  };
+  const wreckNext: DialogNode["choices"] = !state.items.includes("torn-chart")
+    ? [{ label: "Cave first, then the dock." }]
+    : state.flags.includes("hugh-taught")
+      ? [{ label: "The brow is the bearing." }]
+      : [teach, { label: "I'll look first." }];
+  const wreck: DialogNode["choices"][number] = {
+    label: "Tell me about the wreck.",
+    action: { note: wreckNote },
+    then: {
+      speaker: "Captain Hugh MacLeod",
+      text: "The Merry Widow broke on the brow in a November blow, 1887. Mara Hargreave kept the light, and she kept a chest the column for cargo never saw. Crest on the bluff. Letter to the bakery, not to this office. A story is not a degree. The sight line still has to be earned.",
+      choices: wreckNext,
+    },
+  };
   if (!state.items.includes("torn-chart")) {
     return {
       speaker: "Captain Hugh MacLeod",
-      text: "Hugh MacLeod, harbourmaster. The bay's honest today. If you're chasing the old lion crest, the Bannister loop has swallowed more than one surveyor's kit. Cave first. Then come sight the cliff from my dock.",
-      choices: [{ label: "I'll take the trail." }],
+      text: "Hugh MacLeod, harbourmaster. The bay's honest today, which is not the same as kind. If you're chasing the old lion crest, the Bannister loop has swallowed more than one surveyor's kit. Williams Cave first. Then come stand on my dock and look at the cliff the way a keeper would.",
+      choices: [
+        wreck,
+        { label: "I'll take the trail." },
+      ],
     };
   }
   if (!state.flags.includes("hugh-taught")) {
     return {
       speaker: "Captain Hugh MacLeod",
       text: junior
-        ? `That crest is Mara Hargreave's, keeper here in 1887. From this dock the lion's brow sits ${harbour} degrees — a shade south of east, where the escarpment takes the bay. Sight it on your compass.`
-        : "That crest is Mara Hargreave's. She drew the lion the way this dock sees it: brow on the escarpment, chin in the bay, a shade south of east. Your compass can finish the sentence. I won't say the number twice if you haven't asked me to teach it.",
-      choices: [
-        {
-          label: "Teach me the sight.",
-          action: {
-            flag: "hugh-taught",
-            note: {
-              id: "hugh",
-              title: "Hugh's sight line",
-              body: junior
-                ? `From the harbour dock, the lion's brow bears ${harbour}°.`
-                : "From the harbour dock, sight the lion's brow. It sits a shade south of east. The compass notch will agree when you are honest.",
-            },
-          },
-          then: {
-            speaker: "Captain Hugh MacLeod",
-            text: "There. Line the brow up in the notch and lock the dial. The wreck book can wait until the bearing is yours.",
-            choices: [
-              { label: "Open the compass.", action: { puzzle: "compass" } },
-              { label: "In a minute." },
-            ],
-          },
-        },
-        { label: "I'll look first." },
-      ],
+        ? `That crest is Mara Hargreave's, keeper here in 1887. From this dock the lion's brow sits ${harbour} degrees — a shade south of east, where the escarpment takes Isthmus Bay. Sight it on your compass. The schooner in the margin can wait one honest look.`
+        : "That crest is Mara Hargreave's. She drew the lion the way this dock sees it: brow on the escarpment, chin in the bay, a shade south of east. Your compass can finish the sentence. I won't say the number for someone who hasn't asked to be taught.",
+      choices: [teach, wreck, { label: "I'll look first." }],
     };
   }
   if (!state.puzzles.includes("compass")) {
     return {
       speaker: "Captain Hugh MacLeod",
-      text: "The dial's on you. Put the lion's brow in the notch.",
+      text: "The dial's on you. Put the lion's brow in the notch and lock it. A story about a schooner is not a bearing.",
       choices: [
         { label: "Sight it now.", action: { puzzle: "compass" } },
+        wreck,
         { label: "Back to the dock." },
       ],
     };
@@ -359,7 +484,7 @@ function hugh(state: SaveState, junior: boolean): DialogNode {
   if (!state.items.includes("harbour-log")) {
     return {
       speaker: "Captain Hugh MacLeod",
-      text: "You have the eye. This page is from the 1887 wreck book. A schooner called the Merry Widow left a keeper's cache on the bluff, and Mara marked it with the crest. Harbour first. The trail and the stars still owe you a number.",
+      text: "You have the eye. This page is from the 1887 wreck book, the one my family was trusted with after the light was. The Merry Widow left a keeper's cache on the bluff, and Mara marked it with the crest. Harbour first. The trail and the stars still owe you a number. Don't invent a fourth.",
       choices: [
         {
           label: "Take the log page.",
@@ -368,37 +493,53 @@ function hugh(state: SaveState, junior: boolean): DialogNode {
             note: {
               id: "log",
               title: "Wreck log, 1887",
-              body: `The Merry Widow. Mara's cache sits on the bluff. Harbour bearing locked at ${harbour}°.`,
+              body: `${WRECK_BODY} Harbour bearing locked at ${harbour}°.`,
             },
           },
         },
+        wreck,
       ],
     };
   }
   return {
     speaker: "Captain Hugh MacLeod",
-    text: "The harbour bearing stays put. Inland for the blazes, overhead for the pole. Don't invent a fourth number. She didn't.",
-    choices: [{ label: "Aye, captain." }],
+    text: "The harbour bearing stays put. Inland for the blazes, overhead for the pole. The piling by the boats will tell the wreck the same way twice, if you need it twice. She didn't leave a fourth number.",
+    choices: [wreck, { label: "Aye, captain." }],
   };
 }
 
-function nora(state: SaveState): DialogNode {
+function nora(state: SaveState, junior: boolean): DialogNode {
+  const photo: DialogNode["choices"][number] = {
+    label: "Who is in the photograph?",
+    action: {
+      note: {
+        id: "nora-photo",
+        title: "Nora's photograph",
+        body: "The frame behind the bakery counter is Mara Hargreave, 1887, lion pin at her collar. Nora will not sell it. The postcard was written to this counter so dock gossip would not read the lamp.",
+      },
+    },
+    then: {
+      speaker: "Nora Bellamy",
+      text: "Mara Hargreave. Keeper, not a customer, though she paid in letters. That lion pin is the same stamp as the one you're carrying, if you're carrying it. I don't sell the frame. I might race you for the postcard she hid behind it.",
+      choices: state.items.includes("torn-chart") && !state.puzzles.includes("tart")
+        ? [{ label: "Then start the rush.", action: { flag: "nora-met", puzzle: "tart" } }, { label: "After this tart." }]
+        : [{ label: "Save me a tart." }],
+    },
+  };
   if (!state.items.includes("torn-chart")) {
     return {
       speaker: "Nora Bellamy",
-      text: "Butter tarts are hot, and mysteries keep. If you come back with a lion on a scrap of chart, I'll know which photograph to take down.",
-      choices: [{ label: "Save me a tart." }],
+      text: "Butter tarts are hot, and mysteries keep until the coffee settles. If you come back with a lion on a scrap of chart, I'll know which photograph to take down. Until then you get a tart and no family history.",
+      choices: [photo, { label: "Save me a tart." }],
     };
   }
   if (!state.puzzles.includes("tart")) {
     return {
       speaker: "Nora Bellamy",
-      text: "That lion. There's a framed Hargreave photograph behind the counter, and a postcard she sent this bakery before the ink was fashionable. Beat the afternoon rush and they're yours — the card, and a sweater I should have stopped knitting in October.",
+      text: "That lion. There's a framed Hargreave photograph behind the counter — keeper's coat, bay behind her — and a postcard she sent this bakery before scrambled ink was fashionable. Beat the afternoon rush and they're yours. The card, and a cable-knit I should have stopped in October.",
       choices: [
-        {
-          label: "Start the rush.",
-          action: { flag: "nora-met", puzzle: "tart" },
-        },
+        { label: "Start the rush.", action: { flag: "nora-met", puzzle: "tart" } },
+        photo,
         { label: "Let me roll up my sleeves." },
       ],
     };
@@ -406,7 +547,9 @@ function nora(state: SaveState): DialogNode {
   if (!state.puzzles.includes("cipher")) {
     return {
       speaker: "Nora Bellamy",
-      text: "Postcard's yours. I never liked the scrambled alphabet. The lion on the stamp has opinions, if you count them.",
+      text: junior
+        ? "Postcard's yours. Count the whiskers on that lion — there are three — and step the alphabet back by the same number. I never trusted a scrambled tart or a scrambled letter, but Mara did, and she was right about the lamp."
+        : "Postcard's yours. I never liked the scrambled alphabet. The lion on the stamp has opinions, if you count them. She wrote this counter so the dock wouldn't read the lamp before you did.",
       choices: [
         { label: "Look at the postcard.", action: { puzzle: "cipher" } },
         { label: "After this tart." },
@@ -415,34 +558,47 @@ function nora(state: SaveState): DialogNode {
   }
   return {
     speaker: "Nora Bellamy",
-    text: "Prism under the lamp, was it? The lighthouse keeps its own hours. Take the sweater if you haven't. You earned the itch.",
+    text: "Prism under the lamp. I read it over your shoulder and pretended I hadn't. The lighthouse keeps its own hours, and Hugh will pretend the bakery was never in the wreck book. Take the sweater if the wool still itches. You earned it.",
     choices: [{ label: "Thanks, Nora." }],
   };
 }
 
-function owen(state: SaveState): DialogNode {
+function owen(state: SaveState, junior: boolean): DialogNode {
   if (!state.items.includes("torn-chart")) {
     return {
       speaker: "Owen Redpath",
-      text: "Owen Redpath. If you hike the Bannister loop, stay on the white blazes. The blue ones are a choice. The dark circles in the limestone are not a path, whatever they pretend.",
+      text: "Owen Redpath. If you hike the Bannister loop, stay on the white blazes. Blue means you left the main Bruce Trail on purpose. The dark circles in the limestone are sinkholes. They pretend to be doors. They are not collecting hikers so much as keeping them.",
       choices: [{ label: "I'll watch my feet." }],
     };
   }
   if (!state.items.includes("blaze-guide")) {
+    const takeGuide: DialogNode["choices"][number] = {
+      label: "Take the guide.",
+      action: {
+        flag: "owen-met",
+        item: "blaze-guide",
+        note: {
+          id: "owen",
+          title: "Owen's blaze speech",
+          body: junior
+            ? "White stays, blue leaves, a stack turns and the top mark leans. Chart order once the UV lamp is on: white, turn left, blue, turn blue, and a single white to come home. Sinkholes are not shortcuts."
+            : "White: main trail. Blue: side trail. Stacked blazes: turn, top mark leans the way. The smudged last mark is a single white — return to the main trail. Sinkholes are not shortcuts.",
+        },
+      },
+    };
     return {
       speaker: "Owen Redpath",
-      text: "Those faded squares are Bruce Trail speech. White stays on the main trail. Blue steps off it. A stacked pair means turn, and the top blaze leans the way you turn. Your last mark is smudged — a return to the main trail is always a single white. The ink won't read until something violet hits it. Take the guide anyway, and stay out of the sinkholes.",
+      text: junior
+        ? "Those faded squares are Bruce Trail speech. White stays. Blue steps off. A stacked pair turns, and the top blaze leans the way. Your chart, once the violet lamp wakes it, reads white, a left turn, blue, a blue turn — and the smudge is a single white, the walk home. Take the guide. Stay out of the sinks."
+        : "Those faded squares are Bruce Trail speech. White stays on the main trail. Blue steps off it. A stacked pair means turn, and the top blaze leans the way you turn. Your last mark is smudged. A return to the main trail is always a single white. The ink won't read until something violet hits it. Take the guide, and stay out of the sinkholes.",
       choices: [
+        takeGuide,
         {
-          label: "Take the guide.",
-          action: {
-            flag: "owen-met",
-            item: "blaze-guide",
-            note: {
-              id: "owen",
-              title: "Owen's blaze speech",
-              body: "White: main trail. Blue: side trail. Stacked blazes: turn, top mark leans the way. The smudged last mark is a single white — return to the main trail. Sinkholes are not shortcuts.",
-            },
+          label: "Show me the bad ground.",
+          then: {
+            speaker: "Owen Redpath",
+            text: "Two dark circles. One above the cottage side of the loop, one nearer the climb to the lookout. Step in and you get a Second Chance, not a shortcut. The guide is the part that gets you to the alcove.",
+            choices: [{ ...takeGuide, label: "Then I'll take the guide." }],
           },
         },
       ],
@@ -451,7 +607,7 @@ function owen(state: SaveState): DialogNode {
   if (!state.puzzles.includes("blaze")) {
     return {
       speaker: "Owen Redpath",
-      text: "Match the chart. Don't invent a prettier trail. And if a pothole looks like a door, it is a door into a Second Chance.",
+      text: "Match the chart to the living blazes. Don't invent a prettier trail just because the margin is poetic. If a pothole looks like a door, it is a door into a Second Chance, and I have painted around enough of those.",
       choices: [
         { label: "Work the blazes.", action: { puzzle: "blaze" } },
         { label: "Noted." },
@@ -460,37 +616,51 @@ function owen(state: SaveState): DialogNode {
   }
   return {
     speaker: "Owen Redpath",
-    text: `The margin bearing from the cave to the alcove is ${trail} degrees. You earned it. The cliff path is marked. The gap in the lookout rail is not.`,
+    text: junior
+      ? `The margin bearing from Williams Cave to the alcove is ${trail} degrees. You earned it by walking, not by guessing. The cliff path is marked. The gap in the lookout rail is two hundred feet of Georgian Bay.`
+      : "The cave-to-alcove bearing is in the margin now because you matched the blazes, not because I recited it. The cliff path is marked. The gap in the lookout rail is not a blaze and not a dare.",
     choices: [{ label: "I'll keep the white ones." }],
   };
 }
 
 function priya(state: SaveState, junior: boolean): DialogNode {
+  const logStar: DialogNode["choices"][number] = {
+    label: "Log the star bearing.",
+    action: {
+      flag: "priya-met",
+      note: {
+        id: "priya",
+        title: "Priya's alignment",
+        body: junior
+          ? `Magnetic bearing to true north: ${stars}° (declination about 9° west). Vault order: harbour ${harbour}°, trail ${trail}°, stars ${stars}°.`
+          : `Declination about 9° west. Logged from the beam, not from a wish: true north reads ${stars}° magnetic. Vault order, because she was exact: harbour ${harbour}°, trail ${trail}°, then the pole.`,
+      },
+    },
+  };
   if (state.flags.includes("priya-met")) {
     return {
       speaker: "Dr. Priya Nair",
-      text: `The pole still sits at magnetic ${stars}. Harbour ring, trail ring, then the stars. The beam will swing whether you are ready or not. The vault will not.`,
+      text: junior
+        ? `The pole still sits at magnetic ${stars}. Harbour ring, trail ring, then the stars. There is a brass plate on the lookout that agrees, if you read it while the beam is moving. The vault will not open just because the sky is pretty.`
+        : "The pole has not wandered since you wrote it down. Harbour, then trail, then the sky. The lookout plate is a check, not a new secret. The beam will swing whether you are ready. The vault will not.",
       choices: [{ label: "I have it in the book." }],
     };
   }
   return {
     speaker: "Dr. Priya Nair",
     text: junior
-      ? `Priya Nair, Bayside Astronomy. Mara's chart puts the pole star over the lion. Out here the needle sits nine degrees west of true north, so the pole reads ${stars} on your compass — not zero. The keeper's order is harbour, then the trail, then this.`
-      : "Priya Nair. The beam is a poor telescope and a fine pointer. Magnetic north is not the pole here — declination pulls the needle west by about nine degrees. Read the pole on the compass, not on a wish. Mara's order was the dock, then the trail, then the sky.",
+      ? `Priya Nair, Bayside Astronomy. Mara's chart puts the pole star over the lion. Out here the needle sits nine degrees west of true north, so the pole reads ${stars} on your compass — not zero. Watch the beam pause on the brow. The keeper's order is harbour, then the trail, then this.`
+      : "Priya Nair. The beam is a poor telescope and a fine pointer. It sweeps Isthmus Bay and hesitates, just once, on the lion's brow. Magnetic north is not the pole here — declination pulls the needle west by about nine degrees. Read that on the compass, not on a wish. Mara's order was the dock, then the trail, then the sky.",
     choices: [
+      logStar,
       {
-        label: "Log the star bearing.",
-        action: {
-          flag: "priya-met",
-          note: {
-            id: "priya",
-            title: "Priya's alignment",
-            body: `Magnetic bearing to true north: ${stars}° (declination about 9° west). Vault order: harbour ${harbour}°, trail ${trail}°, stars ${stars}°.`,
-          },
+        label: "What is the beam doing?",
+        then: {
+          speaker: "Dr. Priya Nair",
+          text: "Turning, the way a harbour lamp has turned since before either of us was hired by a shoreline. Mara used it as a finger. One pass, the brow. She hid the third number in that pause, and in the declination every sailor on this bay already argues about. I won't write it for you until you ask to log it.",
+          choices: [logStar, { label: "Let me watch another pass." }],
         },
       },
-      { label: "Let me watch the beam." },
     ],
   };
 }

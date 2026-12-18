@@ -479,6 +479,10 @@ export class Game {
     }
     if (id.startsWith("inspect:")) {
       const copy = inspectCopy(id.slice(8), this.state.data);
+      if (copy.note) {
+        this.state.addNote(copy.note);
+        this.state.touch();
+      }
       this.phase = "inspect";
       this.ui.showInspect(copy.title, copy.body, () => this.closePanel());
       this.refresh();
@@ -531,6 +535,9 @@ export class Game {
     if (action?.flag) {
       this.state.flag(action.flag, action.note);
       this.send({ t: "flag", key: action.flag });
+    } else if (action?.note && !(action.item && isItemId(action.item))) {
+      this.state.addNote(action.note);
+      this.state.touch();
     }
     if (action?.item && isItemId(action.item)) {
       const meta = ITEM_META[action.item];
