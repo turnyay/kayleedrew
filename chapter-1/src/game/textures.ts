@@ -15,10 +15,10 @@ function paint(key: string, width: number, height: number, draw: (ctx: CanvasRen
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.wrapS = THREE.RepeatWrapping;
   texture.wrapT = THREE.RepeatWrapping;
-  texture.magFilter = THREE.NearestFilter;
-  texture.minFilter = THREE.NearestFilter;
-  texture.generateMipmaps = false;
-  texture.anisotropy = 1;
+  texture.magFilter = THREE.LinearFilter;
+  texture.minFilter = THREE.LinearMipmapLinearFilter;
+  texture.generateMipmaps = true;
+  texture.anisotropy = 4;
   cache.set(key, texture);
   return texture;
 }
@@ -68,16 +68,22 @@ export const TEX = {
       }
     }),
   stone: () =>
-    paint("stone", 64, 64, (ctx) => {
-      const tones = ["#d9d3c6", "#c3bdb0", "#e7e1d4", "#a9a396", "#8f8b82", "#b7c2a4"];
-      ctx.fillStyle = "#cfc8ba";
-      ctx.fillRect(0, 0, 64, 64);
-      for (let i = 0; i < 48; i += 1) {
-        ctx.fillStyle = tones[i % tones.length] ?? "#cfc8ba";
-        ctx.fillRect((i * 13) % 60, (i * 9) % 60, 6 + (i % 4), 4 + (i % 3));
+    paint("stone", 128, 128, (ctx) => {
+      ctx.fillStyle = "#c9c2b2";
+      ctx.fillRect(0, 0, 128, 128);
+      const blobs = ["#b7b1a2", "#ddd6c8", "#a39c8e", "#e7e1d4", "#8f9784", "#d2c6b0"];
+      for (let i = 0; i < 36; i += 1) {
+        const x = (i * 47) % 128;
+        const y = (i * 29) % 128;
+        const r = 10 + (i % 5) * 4;
+        const g = ctx.createRadialGradient(x, y, 1, x, y, r);
+        g.addColorStop(0, blobs[i % blobs.length] ?? "#c9c2b2");
+        g.addColorStop(1, "rgba(201,194,178,0)");
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(x, y, r, 0, Math.PI * 2);
+        ctx.fill();
       }
-      ctx.fillStyle = "#6f7a62";
-      for (let i = 0; i < 10; i += 1) ctx.fillRect((i * 17) % 60, (i * 11) % 60, 3, 2);
     }),
   plaster: () =>
     paint("plaster", 128, 128, (ctx) => {
@@ -124,37 +130,93 @@ export const TEX = {
       for (let i = 0; i < 10; i += 1) ctx.fillRect((i * 41) % 120, (i * 17) % 110, 3, 2);
     }),
   dirt: () =>
-    paint("dirt", 64, 64, (ctx) => {
-      const tones = ["#6e5134", "#8a6844", "#5a4028", "#a07850", "#7a6248"];
-      ctx.fillStyle = "#6a4e32";
-      ctx.fillRect(0, 0, 64, 64);
-      for (let i = 0; i < 70; i += 1) {
-        ctx.fillStyle = tones[i % tones.length] ?? "#6a4e32";
-        ctx.fillRect((i * 11) % 62, (i * 7) % 62, 3 + (i % 3), 2);
+    paint("dirt", 128, 128, (ctx) => {
+      ctx.fillStyle = "#8a6844";
+      ctx.fillRect(0, 0, 128, 128);
+      const tones = ["#6a4a2e", "#a07850", "#5c3e28", "#c4a06a", "#7a5a3c", "#4e3422"];
+      for (let i = 0; i < 42; i += 1) {
+        const x = (i * 41) % 128;
+        const y = (i * 23) % 128;
+        const r = 8 + (i % 6) * 3;
+        const g = ctx.createRadialGradient(x, y, 1, x, y, r);
+        g.addColorStop(0, tones[i % tones.length] ?? "#8a6844");
+        g.addColorStop(1, "rgba(138,104,68,0)");
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(x, y, r, 0, Math.PI * 2);
+        ctx.fill();
       }
     }),
   grass: () =>
-    paint("grass", 64, 64, (ctx) => {
-      const tones = ["#5f8a3e", "#7ea84f", "#3f6a32", "#c6b15a", "#6f9444", "#2f5528"];
-      ctx.fillStyle = "#679143";
-      ctx.fillRect(0, 0, 64, 64);
-      for (let i = 0; i < 90; i += 1) {
-        ctx.fillStyle = tones[i % tones.length] ?? "#679143";
-        ctx.fillRect((i * 9) % 62, (i * 5) % 62, 2, 3 + (i % 3));
+    paint("grass", 128, 128, (ctx) => {
+      ctx.fillStyle = "#7eae46";
+      ctx.fillRect(0, 0, 128, 128);
+      const tones = ["rgba(150,196,78,0.85)", "rgba(92,150,52,0.8)", "rgba(214,196,96,0.7)", "rgba(70,120,42,0.75)", "rgba(176,186,74,0.7)"];
+      for (let i = 0; i < 22; i += 1) {
+        const x = (i * 41) % 128;
+        const y = (i * 27) % 128;
+        const r = 22 + (i % 3) * 8;
+        const g = ctx.createRadialGradient(x, y, 4, x, y, r);
+        g.addColorStop(0, tones[i % tones.length] ?? "rgba(126,174,70,0.5)");
+        g.addColorStop(1, "rgba(126,174,70,0)");
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(x, y, r, 0, Math.PI * 2);
+        ctx.fill();
       }
     }),
-  blade: () =>
-    paint("blade", 32, 64, (ctx) => {
-      ctx.clearRect(0, 0, 32, 64);
-      ctx.fillStyle = "#6f9148";
+  blade: () => {
+    const texture = paint("blade", 64, 96, (ctx) => {
+      ctx.clearRect(0, 0, 64, 96);
+      const blades: [number, number, string][] = [
+        [32, 10, "#f3f6df"],
+        [24, 18, "#e7efd0"],
+        [40, 16, "#f7f3d2"],
+        [18, 28, "#e4ecd0"],
+        [46, 26, "#f4f0c8"],
+        [30, 8, "#fff8d8"],
+        [36, 22, "#eef3d4"],
+      ];
+      for (const [tipX, tipY, color] of blades) {
+        ctx.fillStyle = color;
+        ctx.beginPath();
+        ctx.moveTo(32, 94);
+        ctx.quadraticCurveTo(tipX - 6, 50, tipX, tipY);
+        ctx.quadraticCurveTo(tipX + 5, 52, 32, 94);
+        ctx.fill();
+      }
+    });
+    texture.magFilter = THREE.LinearFilter;
+    texture.minFilter = THREE.LinearFilter;
+    texture.generateMipmaps = false;
+    return texture;
+  },
+  flower: () => {
+    const texture = paint("flower", 64, 64, (ctx) => {
+      ctx.clearRect(0, 0, 64, 64);
+      ctx.strokeStyle = "#dfe8c4";
+      ctx.lineWidth = 3;
       ctx.beginPath();
-      ctx.moveTo(16, 62);
-      ctx.quadraticCurveTo(30, 28, 18, 2);
-      ctx.quadraticCurveTo(8, 30, 16, 62);
+      ctx.moveTo(32, 62);
+      ctx.quadraticCurveTo(34, 40, 32, 28);
+      ctx.stroke();
+      ctx.fillStyle = "#fff4c4";
+      for (let i = 0; i < 5; i += 1) {
+        const a = (i / 5) * Math.PI * 2;
+        ctx.beginPath();
+        ctx.ellipse(32 + Math.cos(a) * 8, 24 + Math.sin(a) * 8, 6, 4, a, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.fillStyle = "#e2b13a";
+      ctx.beginPath();
+      ctx.arc(32, 24, 3.5, 0, Math.PI * 2);
       ctx.fill();
-      ctx.fillStyle = "#d2c27a";
-      ctx.fillRect(15, 6, 2, 12);
-    }),
+    });
+    texture.magFilter = THREE.LinearFilter;
+    texture.minFilter = THREE.LinearFilter;
+    texture.generateMipmaps = false;
+    return texture;
+  },
   shingle: () =>
     paint("shingle", 128, 128, (ctx) => {
       ctx.fillStyle = "#5c4034";
@@ -250,31 +312,30 @@ export const TEX = {
     }),
   pineLeaf: () =>
     paint("pineLeaf", 64, 64, (ctx) => {
-      ctx.fillStyle = "#2f6a3e";
+      ctx.fillStyle = "#e4efb8";
       ctx.fillRect(0, 0, 64, 64);
-      ctx.strokeStyle = "#1d4a2c";
-      for (let i = 0; i < 28; i += 1) {
-        ctx.beginPath();
-        ctx.moveTo((i * 9) % 64, (i * 7) % 64);
-        ctx.lineTo((i * 9) % 64 + 8, (i * 7) % 64 - 6);
-        ctx.stroke();
-      }
-      ctx.strokeStyle = "#6ea36a";
-      for (let i = 0; i < 16; i += 1) {
-        ctx.beginPath();
-        ctx.moveTo((i * 13) % 64, (i * 5) % 64);
-        ctx.lineTo((i * 13) % 64 + 5, (i * 5) % 64 + 4);
-        ctx.stroke();
-      }
+      ctx.fillStyle = "rgba(70,110,40,0.28)";
+      ctx.beginPath();
+      ctx.ellipse(20, 42, 18, 12, 0.4, 0, Math.PI * 2);
+      ctx.ellipse(46, 18, 14, 9, -0.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "rgba(255,250,210,0.45)";
+      ctx.beginPath();
+      ctx.ellipse(40, 12, 12, 7, 0.3, 0, Math.PI * 2);
+      ctx.fill();
     }),
   cedarLeaf: () =>
     paint("cedarLeaf", 64, 64, (ctx) => {
-      ctx.fillStyle = "#1c4634";
+      const g = ctx.createLinearGradient(0, 64, 0, 0);
+      g.addColorStop(0, "#1a4030");
+      g.addColorStop(0.55, "#2f6a48");
+      g.addColorStop(1, "#8aaa62");
+      ctx.fillStyle = g;
       ctx.fillRect(0, 0, 64, 64);
-      ctx.fillStyle = "#2f6a48";
-      for (let i = 0; i < 30; i += 1) ctx.fillRect((i * 11) % 60, (i * 9) % 60, 6, 3);
-      ctx.fillStyle = "#8a7044";
-      for (let i = 0; i < 10; i += 1) ctx.fillRect((i * 17) % 60, (i * 13) % 60, 3, 2);
+      ctx.fillStyle = "rgba(80,50,30,0.25)";
+      ctx.beginPath();
+      ctx.ellipse(30, 36, 18, 8, 0.2, 0, Math.PI * 2);
+      ctx.fill();
     }),
   face: () =>
     paint("face", 128, 128, (ctx) => {

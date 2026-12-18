@@ -60,23 +60,23 @@ varying vec3 vWorld;
 varying vec3 vN;
 varying float vH;
 void main() {
-  vec3 bayDeep = mix(vec3(0.02, 0.32, 0.34), vec3(0.015, 0.07, 0.12), uNight);
-  vec3 bayShallow = mix(vec3(0.20, 0.72, 0.62), vec3(0.08, 0.24, 0.32), uNight);
-  vec3 cliffDeep = mix(vec3(0.03, 0.16, 0.32), vec3(0.012, 0.04, 0.10), uNight);
-  vec3 cliffShallow = mix(vec3(0.10, 0.38, 0.58), vec3(0.05, 0.12, 0.22), uNight);
+  vec3 bayDeep = mix(vec3(0.015, 0.20, 0.26), vec3(0.012, 0.05, 0.10), uNight);
+  vec3 bayShallow = mix(vec3(0.28, 0.74, 0.52), vec3(0.06, 0.20, 0.28), uNight);
+  vec3 cliffDeep = mix(vec3(0.02, 0.12, 0.28), vec3(0.01, 0.035, 0.09), uNight);
+  vec3 cliffShallow = mix(vec3(0.16, 0.42, 0.62), vec3(0.04, 0.10, 0.20), uNight);
   vec3 deep = mix(bayDeep, cliffDeep, uKind);
   vec3 shallow = mix(bayShallow, cliffShallow, uKind);
-  vec3 skyCol = mix(vec3(0.97, 0.78, 0.52), vec3(0.62, 0.72, 0.90), uNight);
-  vec3 col = mix(deep, shallow, smoothstep(-0.06, 0.09, vH));
+  vec3 skyCol = mix(vec3(0.98, 0.82, 0.55), vec3(0.55, 0.68, 0.88), uNight);
+  vec3 col = mix(deep, shallow, smoothstep(-0.05, 0.08, vH));
   vec3 viewDir = normalize(cameraPosition - vWorld);
   vec3 n = normalize(vN);
   float fres = pow(1.0 - max(dot(n, viewDir), 0.0), 3.0);
-  col = mix(col, skyCol, fres * 0.7);
-  vec3 lightDir = normalize(mix(vec3(0.5, 0.78, 0.3), vec3(-0.3, 0.8, 0.25), uNight));
-  float spec = pow(max(dot(reflect(-lightDir, n), viewDir), 0.0), 28.0);
-  col += spec * mix(0.45, 0.22, uNight);
-  float foam = smoothstep(0.05, 0.11, vH);
-  col = mix(col, vec3(0.86, 0.95, 0.88), foam * mix(0.55, 0.2, uNight));
+  col = mix(col, skyCol, fres * 0.62);
+  vec3 lightDir = normalize(mix(vec3(0.55, 0.72, 0.28), vec3(-0.25, 0.82, 0.2), uNight));
+  float spec = pow(max(dot(reflect(-lightDir, n), viewDir), 0.0), 48.0);
+  col += spec * mix(0.85, 0.28, uNight);
+  float foam = smoothstep(0.045, 0.1, vH);
+  col = mix(col, vec3(0.92, 0.96, 0.9), foam * mix(0.45, 0.16, uNight));
   gl_FragColor = vec4(col, 0.96);
 }
 `;
@@ -91,14 +91,19 @@ uniform float uDay;
 void main(){
   vec3 dir = normalize(vPos);
   float h = dir.y;
-  vec3 col = mix(uHorizon, uTop, smoothstep(-0.04, 0.52, h));
-  float band = exp(-abs(h - 0.01) * 7.0);
-  col = mix(col, uHorizon, band * 0.38);
+  float lift = smoothstep(-0.015, 0.04, h);
+  vec3 col = mix(uHorizon, uTop, lift);
+  float band = exp(-max(h, 0.0) * 28.0);
+  col = mix(col, uHorizon, band * 0.45 * uDay);
   vec3 sunDir = normalize(uSun);
-  float disk = pow(max(dot(dir, sunDir), 0.0), mix(28.0, 180.0, uDay));
-  float glow = pow(max(dot(dir, sunDir), 0.0), 5.0);
-  vec3 sunCol = mix(vec3(0.78, 0.84, 1.0), vec3(1.0, 0.7, 0.35), uDay);
-  col += disk * sunCol + glow * sunCol * mix(0.06, 0.2, uDay);
+  float sunDot = max(dot(dir, sunDir), 0.0);
+  float disk = pow(sunDot, mix(40.0, 220.0, uDay));
+  float glow = pow(sunDot, 6.0);
+  vec3 sunCol = mix(vec3(0.82, 0.88, 1.0), vec3(1.0, 0.72, 0.38), uDay);
+  col += disk * sunCol * 1.15 + glow * sunCol * mix(0.05, 0.22, uDay);
+  float cloud = sin(dir.x * 9.0 + dir.z * 4.0) * sin(dir.z * 8.0 - dir.x * 3.0);
+  cloud = smoothstep(0.62, 0.92, cloud) * smoothstep(0.02, 0.2, h) * uDay;
+  col = mix(col, vec3(1.0, 0.95, 0.88), cloud * 0.28);
   gl_FragColor = vec4(col, 1.0);
 }
 `;
@@ -150,8 +155,8 @@ export class World {
   private readonly uvLight: THREE.PointLight;
   private readonly waterUniforms = { uTime: { value: 0 }, uNight: { value: 0 } };
   private readonly skyUniforms = {
-    uTop: { value: new THREE.Color("#6eafd8") },
-    uHorizon: { value: new THREE.Color("#f0c48e") },
+    uTop: { value: new THREE.Color("#4f97cf") },
+    uHorizon: { value: new THREE.Color("#f6d7a8") },
     uSun: { value: new THREE.Vector3(0.55, 0.7, 0.28) },
     uDay: { value: 1 },
   };
@@ -176,6 +181,7 @@ export class World {
     pineBark: THREE.MeshStandardMaterial;
     cedarBark: THREE.MeshStandardMaterial;
     pineLeaf: THREE.MeshStandardMaterial;
+    pineTiers: THREE.MeshStandardMaterial[];
     cedarLeaf: THREE.MeshStandardMaterial;
     blazeWhite: THREE.MeshStandardMaterial;
     blazeBlue: THREE.MeshStandardMaterial;
@@ -343,6 +349,8 @@ export class World {
     else if (zone === "marina") this.buildMarina(state);
     else if (zone === "trail") this.buildTrail(state);
     else this.buildLookout(state);
+    this.camera.fov = zone === "lookout" ? 68 : 52;
+    this.camera.updateProjectionMatrix();
     this.applySky(state.time);
     if (!keep) {
       const at = this.spawns[spawn] ?? this.spawns.default ?? { x: 0, z: 1, yaw: 0 };
@@ -352,7 +360,8 @@ export class World {
         this.lookPitch = 0.34;
       } else if (zone === "lookout") {
         this.lookYaw = 0.04;
-        this.lookPitch = 0.34;
+        this.lookPitch = 0.3;
+        this.dist = 5.4;
       } else if (zone === "downtown") {
         this.lookYaw = 0.45;
         this.lookPitch = 0.36;
@@ -606,9 +615,10 @@ export class World {
 
   private updateShadows(): void {
     const day = this.time === "day";
-    const ox = day ? 18 : -12;
-    const oy = day ? 16 : 20;
-    const oz = day ? 8 : 7;
+    const yaw = this.lookYaw;
+    const ox = day ? Math.sin(yaw) * 12 + Math.cos(yaw) * 9 : -12;
+    const oy = day ? 14 : 20;
+    const oz = day ? Math.cos(yaw) * 12 - Math.sin(yaw) * 9 : 7;
     const gy = this.foot(this.px, this.pz);
     this.sun.position.set(this.px + ox, gy + oy, this.pz + oz);
     this.sun.target.position.set(this.px, gy, this.pz);
@@ -627,7 +637,7 @@ export class World {
 
   private updateBeam(): void {
     if (!this.beam) return;
-    const angle = this.clock * 0.65;
+    const angle = Math.sin(this.clock * 0.35) * 0.45 + Math.PI / 2;
     const night = this.time === "night";
     this.beam.pivot.rotation.y = angle;
     this.beam.pivot.visible = night;
@@ -673,13 +683,13 @@ export class World {
   private applySky(time: "day" | "night"): void {
     this.time = time;
     const day = time === "day";
-    this.skyUniforms.uTop.value.set(day ? "#6eafd8" : "#0c1224");
-    this.skyUniforms.uHorizon.value.set(day ? "#f0c48e" : "#2a3858");
+    this.skyUniforms.uTop.value.set(day ? "#3c8ed0" : "#0c1224");
+    this.skyUniforms.uHorizon.value.set(day ? "#f3d2a2" : "#24344e");
     this.skyUniforms.uDay.value = day ? 1 : 0;
     this.waterUniforms.uNight.value = day ? 0 : 1;
     const reach = this.zone === "lookout" ? 165 : this.zone === "trail" ? 130 : this.zone === "marina" ? 140 : 110;
-    this.scene.fog = new THREE.Fog(day ? "#e4c7a2" : "#24344e", day ? 26 : 18, day ? reach : reach * 0.72);
-    this.renderer.setClearColor(day ? "#e7c49a" : "#10182c");
+    this.scene.fog = new THREE.Fog(day ? "#d9c4a2" : "#24344e", day ? 34 : 18, day ? reach : reach * 0.72);
+    this.renderer.setClearColor(day ? "#6eadd8" : "#10182c");
     this.renderer.toneMappingExposure = day ? 1.12 : 1.04;
     this.ambient.color.set(day ? "#ffe6c8" : "#b7c6ea");
     this.ambient.intensity = day ? 0.26 : 0.48;
@@ -744,12 +754,13 @@ export class World {
     this.art = {
       pineTrunk: new THREE.CylinderGeometry(0.11, 0.18, 1, 7),
       cedarTrunk: new THREE.CylinderGeometry(0.14, 0.22, 1, 7),
-      pineWhorl: new THREE.ConeGeometry(1, 0.85, 5),
-      cedarPuff: new THREE.ConeGeometry(1, 0.55, 5),
-      pineBark: matte("#ffffff", TEX.pineBark(), { roughness: 0.92 }),
-      cedarBark: matte("#ffffff", TEX.cedarBark(), { roughness: 0.94 }),
-      pineLeaf: matte("#ffffff", TEX.pineLeaf(), { roughness: 0.95 }),
-      cedarLeaf: matte("#ffffff", TEX.cedarLeaf(), { roughness: 0.96 }),
+      pineWhorl: new THREE.ConeGeometry(1, 1.05, 7),
+      cedarPuff: new THREE.ConeGeometry(1, 0.7, 6),
+      pineBark: matte("#ffffff", TEX.pineBark(), { roughness: 0.9 }),
+      cedarBark: matte("#ffffff", TEX.cedarBark(), { roughness: 0.92 }),
+      pineLeaf: matte("#6aa24a", TEX.pineLeaf(), { roughness: 0.72 }),
+      pineTiers: ["#4e9a40", "#6eb44e", "#97cc62", "#d7e68a", "#f4f7c2"].map((color) => matte(color, TEX.pineLeaf(), { roughness: 0.68 })),
+      cedarLeaf: matte("#9fbf78", TEX.cedarLeaf(), { roughness: 0.74 }),
       blazeWhite: matte("#f7f4ee", undefined, { roughness: 0.45, emissive: "#fff8e8", emissiveIntensity: 0.18 }),
       blazeBlue: matte("#1d4e89", undefined, { roughness: 0.45, emissive: "#163e6e", emissiveIntensity: 0.12 }),
       iron: matte("#3e4650", undefined, { roughness: 0.45, metalness: 0.35 }),
@@ -773,10 +784,7 @@ export class World {
         map.wrapT = THREE.RepeatWrapping;
         map.repeat.set(rx, ry);
         map.colorSpace = THREE.SRGBColorSpace;
-        map.anisotropy = 1;
-        map.magFilter = THREE.NearestFilter;
-        map.minFilter = THREE.NearestFilter;
-        map.generateMipmaps = false;
+        map.anisotropy = 4;
         map.needsUpdate = true;
         this.tiles.set(tileId, map);
       }
@@ -897,18 +905,26 @@ export class World {
       if (blaze) this.blazeMark(x, y + height * 0.55, z + 0.2 * scale, blaze);
       return;
     }
-    const height = 3.1 * scale;
+    const height = 2.6 * scale;
     const trunk = new THREE.Mesh(art.pineTrunk, art.pineBark);
-    trunk.scale.set(scale, height, scale);
+    trunk.scale.set(scale * 0.85, height, scale * 0.85);
     trunk.position.set(x, y + height / 2, z);
     trunk.castShadow = true;
     trunk.receiveShadow = true;
     this.add(trunk);
-    [1.15, 0.9, 0.66, 0.4].forEach((radius, index) => {
-      const leaf = new THREE.Mesh(art.pineWhorl, art.pineLeaf);
-      leaf.scale.set(radius * scale, 0.85 * scale, radius * scale);
-      leaf.position.set(x, y + height * 0.42 + index * 0.52 * scale, z);
+    const tiers: [number, number, number][] = [
+      [1.35, 0.95, 1.15],
+      [1.12, 1.55, 1.05],
+      [0.86, 2.15, 0.95],
+      [0.58, 2.7, 0.82],
+      [0.32, 3.15, 0.68],
+    ];
+    tiers.forEach(([radius, py, sy], index) => {
+      const leaf = new THREE.Mesh(art.pineWhorl, art.pineTiers[index] ?? art.pineLeaf);
+      leaf.scale.set(radius * scale, sy * scale, radius * scale);
+      leaf.position.set(x, y + py * scale, z);
       leaf.castShadow = true;
+      leaf.receiveShadow = true;
       this.add(leaf);
     });
     if (blaze) this.blazeMark(x, y + 1.15 * scale, z + 0.2 * scale, blaze);
@@ -938,13 +954,13 @@ export class World {
   }
 
   private tufts(count: number, area: Bounds, avoid: (x: number, z: number) => boolean = () => false): void {
-    const geo = this.g(new THREE.PlaneGeometry(0.12, 0.28));
+    const geo = this.g(new THREE.PlaneGeometry(0.62, 0.92));
     const mat = this.own(new THREE.MeshStandardMaterial({
       map: TEX.blade(),
-      color: "#e4efd0",
+      color: "#ffffff",
       side: THREE.DoubleSide,
-      alphaTest: 0.45,
-      roughness: 1,
+      alphaTest: 0.35,
+      roughness: 0.78,
     }));
     const meshA = new THREE.InstancedMesh(geo, mat, count);
     const meshB = new THREE.InstancedMesh(geo, mat, count);
@@ -955,19 +971,23 @@ export class World {
       return seed / 2147483647;
     };
     const dummy = new THREE.Object3D();
+    const color = new THREE.Color();
     for (let i = 0; i < count; i += 1) {
       const x = area.minX + rnd() * (area.maxX - area.minX);
       const z = area.minZ + rnd() * (area.maxZ - area.minZ);
       if (avoid(x, z)) continue;
-      dummy.position.set(x, this.foot(x, z) + 0.14, z);
-      dummy.rotation.y = rnd() * Math.PI;
-      const s = 0.45 + rnd() * 0.45;
-      dummy.scale.set(s, 0.7 + rnd() * 0.8, 1);
+      const s = 0.75 + rnd() * 0.85;
+      dummy.position.set(x, this.foot(x, z) + 0.46 * s, z);
+      dummy.rotation.set(0, rnd() * Math.PI, 0);
+      dummy.scale.set(s, 0.85 + rnd() * 0.7, 1);
       dummy.updateMatrix();
       meshA.setMatrixAt(n, dummy.matrix);
       dummy.rotateY(Math.PI / 2);
       dummy.updateMatrix();
       meshB.setMatrixAt(n, dummy.matrix);
+      color.setHSL(0.22 + rnd() * 0.08, 0.5 + rnd() * 0.2, 0.32 + rnd() * 0.16);
+      meshA.setColorAt(n, color);
+      meshB.setColorAt(n, color);
       n += 1;
     }
     if (n === 0) return;
@@ -975,12 +995,53 @@ export class World {
     meshB.count = n;
     meshA.instanceMatrix.needsUpdate = true;
     meshB.instanceMatrix.needsUpdate = true;
+    if (meshA.instanceColor) meshA.instanceColor.needsUpdate = true;
+    if (meshB.instanceColor) meshB.instanceColor.needsUpdate = true;
     this.add(meshA);
     this.add(meshB);
   }
 
+  private flowers(count: number, area: Bounds, avoid: (x: number, z: number) => boolean = () => false): void {
+    const geo = this.g(new THREE.PlaneGeometry(0.28, 0.42));
+    const mat = this.own(new THREE.MeshStandardMaterial({
+      map: TEX.flower(),
+      color: "#ffffff",
+      side: THREE.DoubleSide,
+      alphaTest: 0.3,
+      roughness: 0.7,
+    }));
+    const mesh = new THREE.InstancedMesh(geo, mat, count);
+    let n = 0;
+    let seed = 17;
+    const rnd = () => {
+      seed = (seed * 16807) % 2147483647;
+      return seed / 2147483647;
+    };
+    const dummy = new THREE.Object3D();
+    const color = new THREE.Color();
+    for (let i = 0; i < count; i += 1) {
+      const x = area.minX + rnd() * (area.maxX - area.minX);
+      const z = area.minZ + rnd() * (area.maxZ - area.minZ);
+      if (avoid(x, z)) continue;
+      const s = 0.7 + rnd() * 0.6;
+      dummy.position.set(x, this.foot(x, z) + 0.2 * s, z);
+      dummy.rotation.set(0, rnd() * Math.PI, 0);
+      dummy.scale.set(s, s, 1);
+      dummy.updateMatrix();
+      mesh.setMatrixAt(n, dummy.matrix);
+      color.set(rnd() > 0.45 ? "#fff6d0" : "#f2f4ee");
+      mesh.setColorAt(n, color);
+      n += 1;
+    }
+    if (n === 0) return;
+    mesh.count = n;
+    mesh.instanceMatrix.needsUpdate = true;
+    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+    this.add(mesh);
+  }
+
   private pebbles(count: number, area: Bounds, avoid: (x: number, z: number) => boolean = () => false): void {
-    const geo = this.g(new THREE.SphereGeometry(0.08, 6, 5));
+    const geo = this.g(new THREE.DodecahedronGeometry(0.16, 0));
     const mat = this.paint("pebble", TEX.stone(), 1, 1, "#d9d3c4");
     const mesh = new THREE.InstancedMesh(geo, mat, count);
     mesh.castShadow = false;
@@ -997,7 +1058,7 @@ export class World {
       const z = area.minZ + rnd() * (area.maxZ - area.minZ);
       if (avoid(x, z)) continue;
       dummy.position.set(x, this.foot(x, z) + 0.05, z);
-      dummy.scale.set(0.6 + rnd(), 0.35 + rnd() * 0.3, 0.7 + rnd());
+      dummy.scale.set(0.7 + rnd() * 1.1, 0.4 + rnd() * 0.45, 0.7 + rnd() * 1.1);
       dummy.rotation.y = rnd() * 3;
       dummy.updateMatrix();
       mesh.setMatrixAt(n, dummy.matrix);
@@ -1025,14 +1086,14 @@ export class World {
     }
   }
 
-  private strata(x: number, y: number, z: number, w: number, h: number, d: number, block = false): void {
+  private strata(x: number, y: number, z: number, w: number, h: number, d: number, block = false, tones: [string, string] = ["#e4ddd0", "#c9c2b2"]): void {
     const layers = Math.max(3, Math.round(h / 0.85));
     const lh = h / layers;
     for (let i = 0; i < layers; i += 1) {
       const jut = i % 2 === 0 ? 0.18 : -0.04;
       const mesh = new THREE.Mesh(
         this.g(new THREE.BoxGeometry(w - (i % 3) * 0.35, lh * 0.94, d + jut)),
-        this.paint(`strata${i % 4}`, TEX.stone(), Math.max(1, w / 3), 1, i % 2 ? "#e7e1d6" : "#d2c9ba"),
+        this.paint(`strata${tones[0]}-${i % 4}`, TEX.stone(), Math.max(1, w / 3), 1, i % 2 ? tones[0] : tones[1]),
       );
       mesh.position.set(x, y - h / 2 + lh * (i + 0.5), z);
       mesh.castShadow = true;
@@ -1105,8 +1166,9 @@ export class World {
     light.target = target;
     const pivot = new THREE.Group();
     pivot.position.set(x, baseY + 4.3, z);
+    pivot.visible = false;
     const cone = new THREE.Mesh(
-      this.g(new THREE.ConeGeometry(2.4, 18, 16, 1, true)),
+      this.g(new THREE.ConeGeometry(4.2, 28, 16, 1, true)),
       this.own(new THREE.ShaderMaterial({
         transparent: true,
         depthWrite: false,
@@ -1115,11 +1177,11 @@ export class World {
         glslVersion: GLSL1,
         uniforms: { uColor: { value: new THREE.Color("#ffe6b0") } },
         vertexShader: "varying vec3 vN; varying vec3 vW; varying float vAlong; void main(){ vec4 w = modelMatrix * vec4(position,1.0); vW = w.xyz; vAlong = position.y; vN = normalize(mat3(modelMatrix) * normal); gl_Position = projectionMatrix * viewMatrix * w; }",
-        fragmentShader: "varying vec3 vN; varying vec3 vW; varying float vAlong; uniform vec3 uColor; void main(){ vec3 viewDir = normalize(cameraPosition - vW); float rim = pow(1.0 - abs(dot(normalize(vN), viewDir)), 1.25); float along = clamp((vAlong + 9.0) / 18.0, 0.0, 1.0); gl_FragColor = vec4(uColor, rim * (1.0 - along) * 0.72); }",
+        fragmentShader: "varying vec3 vN; varying vec3 vW; varying float vAlong; uniform vec3 uColor; void main(){ vec3 viewDir = normalize(cameraPosition - vW); float rim = pow(1.0 - abs(dot(normalize(vN), viewDir)), 1.35); float along = clamp((vAlong + 14.0) / 28.0, 0.0, 1.0); float alpha = mix(0.22, 0.62, rim) * (1.0 - along * 0.85); if (alpha < 0.04) discard; gl_FragColor = vec4(uColor, alpha); }",
       })),
     );
     cone.rotation.x = Math.PI / 2;
-    cone.position.z = 9;
+    cone.position.z = 13;
     pivot.add(cone);
     this.add(light);
     this.add(target);
@@ -1259,7 +1321,8 @@ export class World {
     this.strata(0, -1.1, -16.5, 24, 2.4, 3.2);
     this.tree(-4.6, 3.1, true, undefined, 1.15);
     this.tree(5.2, 2.8, false, undefined, 1);
-    this.tufts(36, { minX: -6, maxX: 6, minZ: 2.4, maxZ: 6.8 });
+    this.tufts(90, { minX: -6, maxX: 6, minZ: 2.4, maxZ: 6.8 });
+    this.flowers(18, { minX: -5, maxX: 5, minZ: 2.6, maxZ: 6.2 });
   }
 
   private buildDowntown(state: SaveState): void {
@@ -1304,7 +1367,8 @@ export class World {
     this.lampPost(14.2, 4.6);
     this.tree(-15.4, 5.5, true, undefined, 1.1);
     this.tree(15.2, 5.5, false, undefined, 0.95);
-    this.tufts(28, { minX: -16, maxX: 16, minZ: 4.6, maxZ: 6.2 });
+    this.tufts(70, { minX: -16, maxX: 16, minZ: 4.6, maxZ: 6.2 });
+    this.flowers(16, { minX: -12, maxX: 12, minZ: 5, maxZ: 6 });
     this.horizonRidge(0, -30, 50, 8, 0.2);
     this.post("Kaylee's Cottage", "exit:cottage", "exit", -15.6, 2.2, "w");
     this.post("Marina", "exit:marina", "exit", 15.6, 2.2, "e");
@@ -1361,7 +1425,8 @@ export class World {
     this.tree(11.5, 5.2, true, undefined, 1.05);
     this.tree(-14, 8.6, false, undefined, 0.9);
     this.tree(13.4, 8.4, true, undefined, 0.85);
-    this.tufts(24, { minX: -14, maxX: 14, minZ: 7.2, maxZ: 10.4 });
+    this.tufts(80, { minX: -14, maxX: 14, minZ: 7.2, maxZ: 10.4 });
+    this.flowers(20, { minX: -12, maxX: 12, minZ: 7.4, maxZ: 10 });
     this.pebbles(30, { minX: -14, maxX: 14, minZ: 5.5, maxZ: 8.5 }, (x, z) => z < 6.2 && Math.abs(x) < 3);
     this.post("Main Street", "exit:downtown", "exit", -14.6, 3, "w");
     this.post("Bruce Trail", "exit:trail", "exit", 14.6, 6.2, "e");
@@ -1395,13 +1460,14 @@ export class World {
 
   private trailSpine(): { x: number; z: number }[] {
     return [
-      { x: -12.2, z: -3.2 },
-      { x: -3.5, z: -0.8 },
-      { x: 6.2, z: 1.4 },
-      { x: 2.4, z: 3.8 },
-      { x: -6.2, z: 6.4 },
-      { x: -0.6, z: 8.6 },
-      { x: 5.6, z: 11.4 },
+      { x: -13.2, z: 3.25 },
+      { x: -12.0, z: 5.4 },
+      { x: -7.2, z: 6.15 },
+      { x: -1.15, z: 5.5 },
+      { x: 3.2, z: 7.1 },
+      { x: 1.2, z: 8.8 },
+      { x: 4.5, z: 10.7 },
+      { x: 5.8, z: 12.1 },
     ];
   }
 
@@ -1440,8 +1506,8 @@ export class World {
         positions[n * 3] = x;
         positions[n * 3 + 1] = this.trailHeight(x, z);
         positions[n * 3 + 2] = z;
-        uvs[n * 2] = x / 3;
-        uvs[n * 2 + 1] = z / 3;
+        uvs[n * 2] = x / 2.4;
+        uvs[n * 2 + 1] = z / 2.4;
       }
     }
     for (let j = 0; j < segZ; j += 1) {
@@ -1455,7 +1521,7 @@ export class World {
     geo.setAttribute("uv", new THREE.BufferAttribute(uvs, 2));
     geo.setIndex(indices);
     geo.computeVertexNormals();
-    const mesh = new THREE.Mesh(geo, this.paint("slope", TEX.grass(), 1, 1, "#d5e2b4"));
+    const mesh = new THREE.Mesh(geo, this.paint("slope", TEX.grass(), 1, 1, "#ffffff"));
     mesh.receiveShadow = true;
     mesh.castShadow = false;
     mesh.userData.ground = true;
@@ -1475,8 +1541,8 @@ export class World {
       const len = Math.hypot(dx, dz) || 1;
       dx /= len;
       dz /= len;
-      const half = 1.15;
-      const y = this.trailHeight(point.x, point.z) + 0.07;
+      const half = 1.25;
+      const y = this.trailHeight(point.x, point.z) + 0.28;
       positions.push(point.x - dz * half, y, point.z + dx * half, point.x + dz * half, y, point.z - dx * half);
       uvs.push(0, index * 0.5, 1, index * 0.5);
     });
@@ -1489,9 +1555,12 @@ export class World {
     geo.setAttribute("uv", new THREE.BufferAttribute(new Float32Array(uvs), 2));
     geo.setIndex(indices);
     geo.computeVertexNormals();
-    const mesh = new THREE.Mesh(geo, this.paint("climb", TEX.dirt(), 1, 1, "#e7c48a"));
+    const pathMat = this.paint("climb", TEX.dirt(), 1, 1, "#f3e6d0");
+    pathMat.side = THREE.DoubleSide;
+    const mesh = new THREE.Mesh(geo, pathMat);
     mesh.receiveShadow = true;
     mesh.castShadow = false;
+    mesh.renderOrder = 2;
     this.add(mesh);
   }
 
@@ -1535,12 +1604,13 @@ export class World {
     this.tree(4.6, 1.1, true, "blue", 0.95, this.foot(4.6, 1.1));
     this.tree(-5.2, 6.8, false, "white", 1, this.foot(-5.2, 6.8));
     this.tree(2.2, 9.4, true, "white", 0.9, this.foot(2.2, 9.4));
-    this.scatter(18, { minX: -15, maxX: 11, minZ: -6, maxZ: 12 }, true, (x, z) => this.nearSpine(x, z, 1.8) || (Math.abs(x + 1) < 2.2 && z > 5.2 && z < 8));
-    this.tufts(90, { minX: -15, maxX: 11, minZ: -6, maxZ: 12 }, (x, z) => this.nearSpine(x, z, 1.15));
-    this.pebbles(28, { minX: -14, maxX: 10, minZ: -5, maxZ: 12 }, (x, z) => this.nearSpine(x, z, 0.8));
-    this.sink(1.4, 2.6);
-    this.sink(3.2, 7.2);
-    this.post("Sinkhole", "inspect:sink-sign", "inspect", 1.4, 1.7, "n");
+    this.scatter(26, { minX: -15, maxX: 11, minZ: -6, maxZ: 12 }, false, (x, z) => this.nearSpine(x, z, 1.7) || (Math.abs(x + 1) < 2.2 && z > 5.2 && z < 8));
+    this.tufts(320, { minX: -15, maxX: 11, minZ: -6, maxZ: 12 }, (x, z) => this.nearSpine(x, z, 0.85));
+    this.flowers(56, { minX: -14, maxX: 10, minZ: -5, maxZ: 11 }, (x, z) => this.nearSpine(x, z, 1.05));
+    this.pebbles(36, { minX: -14, maxX: 10, minZ: -5, maxZ: 12 }, (x, z) => this.nearSpine(x, z, 0.9));
+    this.sink(-7.4, 6.2);
+    this.sink(6.2, 8.4);
+    this.post("Sinkhole", "inspect:sink-sign", "inspect", -6.2, 6.4, "n");
     const marginY = this.foot(1.6, 4.2);
     const margin = new THREE.Mesh(this.g(new THREE.BoxGeometry(0.7, 0.45, 0.06)), matte("#efe6d4"));
     margin.position.set(1.6, marginY + 1.05, 4.2);
@@ -1566,23 +1636,23 @@ export class World {
   }
 
   private cliffSkirt(): void {
-    const cols = 18;
-    const rows = 14;
+    const cols = 22;
+    const rows = 18;
     const positions = new Float32Array((cols + 1) * (rows + 1) * 3);
     const uvs = new Float32Array((cols + 1) * (rows + 1) * 2);
     const indices: number[] = [];
     for (let j = 0; j <= rows; j += 1) {
       const t = j / rows;
-      const z = 1.35 - t * 24;
-      const y = -Math.pow(t, 1.35) * 22;
+      const z = 1.18 - Math.pow(t, 1.25) * 16;
+      const y = -Math.pow(t, 0.62) * 22 + Math.sin(t * 16) * 0.45;
       for (let i = 0; i <= cols; i += 1) {
-        const x = -22 + (i / cols) * 44;
+        const x = -26 + (i / cols) * 52 + Math.sin(i * 0.7 + t * 3) * t * 1.6;
         const n = j * (cols + 1) + i;
         positions[n * 3] = x;
         positions[n * 3 + 1] = y;
         positions[n * 3 + 2] = z;
-        uvs[n * 2] = i / 3;
-        uvs[n * 2 + 1] = j / 2;
+        uvs[n * 2] = i / 4;
+        uvs[n * 2 + 1] = j / 3;
       }
     }
     for (let j = 0; j < rows; j += 1) {
@@ -1596,10 +1666,31 @@ export class World {
     geo.setAttribute("uv", new THREE.BufferAttribute(uvs, 2));
     geo.setIndex(indices);
     geo.computeVertexNormals();
-    const mesh = new THREE.Mesh(geo, this.paint("skirt", TEX.stone(), 1, 1, "#d9d3c4"));
+    const mesh = new THREE.Mesh(geo, this.paint("skirt", TEX.stone(), 1, 1, "#cfc6b4"));
     mesh.receiveShadow = true;
     mesh.castShadow = true;
     this.add(mesh);
+  }
+
+  private buttress(x: number, z: number): void {
+    const rocks: [number, number, number, number][] = [
+      [0.15, -0.6, 1.7, 1.15],
+      [-1.6, -2.8, 2.3, 1.7],
+      [-3.6, -6.2, 2.8, 2.2],
+    ];
+    rocks.forEach(([dz, y, s, sy], i) => {
+      const mesh = new THREE.Mesh(
+        this.g(new THREE.DodecahedronGeometry(1, 0)),
+        this.paint(`butt${i % 3}`, TEX.stone(), 1, 1, i === 0 ? "#d8d2c2" : i === 1 ? "#b7c2a4" : "#8f9788"),
+      );
+      mesh.position.set(x, y, z + dz);
+      mesh.scale.set(s, sy, s * 0.8);
+      mesh.rotation.set(0.4 + i, i * 0.8, 0.2);
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      this.add(mesh);
+    });
+    this.tree(x * 0.92, z + 0.2, false, undefined, 0.7, 0.15);
   }
 
   private crag(x: number, z: number, w: number, h: number, d: number): void {
@@ -1608,11 +1699,15 @@ export class World {
   }
 
   private horizonRidge(x: number, z: number, width: number, height: number, baseY: number): void {
-    this.strata(x, baseY + height * 0.45, z, width, height, 5, false);
-    const count = Math.max(3, Math.round(width / 9));
+    this.strata(x, baseY + height * 0.42, z, width, height * 0.85, 6, false, ["#8d927c", "#6a6558"]);
+    const cap = this.plot(this.paint("ridgegrass", TEX.grass(), Math.max(2, width / 8), 2, "#d5e2a4"), x, z, width * 0.92, 7, baseY + height * 0.82);
+    cap.receiveShadow = false;
+    cap.userData.ground = false;
+    const count = Math.max(5, Math.round(width / 12));
     for (let i = 0; i < count; i += 1) {
-      const px = x - width * 0.38 + (count === 1 ? 0 : (i / (count - 1)) * width * 0.76);
-      this.tree(px, z + 0.4, i % 2 === 0, undefined, 0.75 + (i % 3) * 0.12, baseY + height - 0.4);
+      const px = x - width * 0.42 + (count === 1 ? 0 : (i / (count - 1)) * width * 0.84);
+      const scale = 0.55 + (i % 4) * 0.28;
+      this.tree(px, z + (i % 3) * 1.3, i % 5 === 0, undefined, scale, baseY + height * 0.82);
     }
   }
 
@@ -1631,10 +1726,14 @@ export class World {
 
   private buildLookout(state: SaveState): void {
     this.bounds = { minX: -12, maxX: 12, minZ: -8, maxZ: 12.4 };
-    this.spawns = { default: { x: 0, z: 2.2, yaw: Math.PI }, fromTrail: { x: 0, z: 2.4, yaw: Math.PI } };
+    this.spawns = { default: { x: 0, z: 1.85, yaw: Math.PI }, fromTrail: { x: 0, z: 1.95, yaw: Math.PI } };
     this.plot(this.paint("cap", TEX.caprock(), 4, 3), 0, 7.1, 24, 11.6);
+    this.plot(this.paint("rimgrass", TEX.grass(), 3, 2, "#e7f0c8"), -8.2, 6.4, 7.2, 9.2, 0.04);
+    this.plot(this.paint("rimgrass", TEX.grass(), 3, 2, "#e7f0c8"), 9.6, 7.4, 5.4, 7.2, 0.04);
     this.cliffSkirt();
-    this.water(0, -62, 220, 130, -22, 1);
+    this.buttress(-3.6, 0.35);
+    this.buttress(3.8, 0.1);
+    this.water(0, -48, 240, 150, -22, 1);
     const rail = this.paint("rail", TEX.wood(), 2, 1, "#6b4228");
     this.solid(9, 0.48, 0.1, rail, -6.4, 0.28, 1.45, true);
     this.solid(6, 0.48, 0.1, rail, 7.6, 0.28, 1.45, true);
@@ -1647,9 +1746,10 @@ export class World {
       this.add(root);
     }
     this.sway.push(...this.zoneGroup.children.filter((child) => child.position.z < 1.2 && child.position.y > 1));
-    this.tufts(70, { minX: -10, maxX: 10, minZ: 1.2, maxZ: 11 }, (x, z) => z < 1.6 && Math.abs(x) < 2);
-    this.pebbles(22, { minX: -9, maxX: 9, minZ: 0.2, maxZ: 8 });
-    this.horizonRidge(0, -92, 120, 6, -20);
+    this.tufts(180, { minX: -11, maxX: 11, minZ: 2.2, maxZ: 11 }, (x, z) => Math.abs(x) < 2.2 && z < 8);
+    this.flowers(28, { minX: -10, maxX: 10, minZ: 3, maxZ: 10 }, (x, z) => Math.abs(x) < 2.4 && z < 8);
+    this.pebbles(22, { minX: -9, maxX: 9, minZ: 1.4, maxZ: 8 });
+    this.horizonRidge(0, -78, 140, 5, -22);
     this.strata(8, 0.9, 1.55, 2.6, 1.8, 1.5, true);
     const door = new THREE.Mesh(this.g(new THREE.BoxGeometry(0.8, 1.15, 0.1)), this.paint("vaultdoor", TEX.wood(), 1, 1, "#8a6a3a"));
     door.position.set(8, 0.7, 2.45);
@@ -1658,21 +1758,28 @@ export class World {
     const seam = new THREE.Mesh(this.g(new THREE.BoxGeometry(0.55, 0.4, 0.05)), matte("#efe6d4"));
     seam.position.set(6.55, 1.15, 2.15);
     this.hot(seam, { id: "inspect:alcove", kind: "inspect", label: "Alcove seam", x: 6.55, z: 2.2 });
-    const plaque = new THREE.Mesh(this.g(new THREE.BoxGeometry(1.15, 0.5, 0.06)), matte("#f4ead4"));
-    plaque.position.set(-2, 1.15, 1.05);
+    const plaquePost = new THREE.Mesh(this.g(new THREE.CylinderGeometry(0.06, 0.08, 1.15, 6)), this.bootArt().cedarBark);
+    plaquePost.position.set(-3.4, 0.55, 3.4);
+    plaquePost.castShadow = true;
+    const plaque = new THREE.Mesh(this.g(new THREE.BoxGeometry(1.15, 0.5, 0.06)), this.paint("plaque", TEX.wood(), 1, 1, "#f4ead4"));
+    plaque.position.set(-3.4, 1.2, 3.4);
     plaque.castShadow = true;
-    this.hot(plaque, { id: "inspect:view-plaque", kind: "inspect", label: "Lookout plaque", x: -2, z: 1.2 });
+    this.add(plaquePost);
+    this.hot(plaque, { id: "inspect:view-plaque", kind: "inspect", label: "Lookout plaque", x: -3.4, z: 3.4 });
+    const starBase = new THREE.Mesh(this.g(new THREE.CylinderGeometry(0.28, 0.34, 0.7, 6)), this.paint("starbase", TEX.stone(), 1, 1, "#d9d3c4"));
+    starBase.position.set(1.6, 0.35, 3.1);
     const star = new THREE.Mesh(
       this.g(new THREE.CylinderGeometry(0.22, 0.22, 0.04, 16)),
       this.own(matte("#d9c27a", undefined, { metalness: 0.45, roughness: 0.35, emissive: "#d9c27a", emissiveIntensity: state.time === "night" ? 0.45 : 0.05 })),
     );
     star.rotation.x = Math.PI / 2;
-    star.position.set(-0.2, 1.35, 0.7);
-    this.hot(star, { id: "inspect:star-plate", kind: "inspect", label: "Star plate", x: -0.2, z: 1.15 });
+    star.position.set(1.6, 0.78, 3.1);
+    this.add(starBase);
+    this.hot(star, { id: "inspect:star-plate", kind: "inspect", label: "Star plate", x: 1.6, z: 3.1 });
     this.headland(-28, -46, "Cape Dundas", -22);
     this.headland(22, -58, "Cabot Head", -22);
-    this.lighthouse(-16, -28, 1.35, -19.4);
-    this.beamAt(-16, -28, 16, -19.4);
+    this.lighthouse(-9.5, -22, 2.15, -19.4);
+    this.beamAt(-9.5, -22, 32, -19.4);
     const drop = new THREE.Mesh(this.g(new THREE.PlaneGeometry(14, 8)), this.own(new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false })));
     drop.rotation.x = -Math.PI / 2;
     drop.position.set(1.2, 0.02, -3.2);
@@ -1684,16 +1791,25 @@ export class World {
   }
 
   private headland(x: number, z: number, label: string, baseY = -22): void {
-    for (let i = 0; i < 7; i += 1) {
+    const rocks: [number, number, number, number, number, number][] = [
+      [0, 1.6, 0.4, 5.2, 3.2, 4.4],
+      [1.6, 3.4, -0.6, 3.4, 2.6, 3.1],
+      [-1.8, 2.4, 1.1, 2.8, 2.2, 2.6],
+      [0.4, 5.2, 0.2, 2.2, 2.4, 2.0],
+    ];
+    rocks.forEach(([ox, oy, oz, sx, sy, sz], i) => {
       const mesh = new THREE.Mesh(
-        this.g(new THREE.CylinderGeometry(2.2 - i * 0.22, 3.4 - i * 0.18, 2.4, 6)),
-        this.paint(`head${i}`, TEX.stone(), 2, 1, i % 2 ? "#c5c0b4" : "#8ea0b0"),
+        this.g(new THREE.DodecahedronGeometry(1, 0)),
+        this.paint(`head${i}`, TEX.stone(), 1, 1, i === 3 ? "#9aaa78" : i % 2 ? "#c9c3b4" : "#8e9788"),
       );
-      mesh.position.set(x, baseY + 1.2 + i * 2.15, z);
+      mesh.position.set(x + ox, baseY + oy, z + oz);
+      mesh.scale.set(sx, sy, sz);
+      mesh.rotation.y = i * 0.7;
       mesh.castShadow = true;
+      mesh.receiveShadow = true;
       this.add(mesh);
-    }
-    this.tree(x + 0.6, z, true, undefined, 0.7, baseY + 15.2);
+    });
+    this.tree(x + 0.5, z, false, undefined, 0.85, baseY + 6.4);
     const canvas = document.createElement("canvas");
     canvas.width = 256;
     canvas.height = 64;
@@ -1707,7 +1823,7 @@ export class World {
     const texture = new THREE.CanvasTexture(canvas);
     texture.colorSpace = THREE.SRGBColorSpace;
     const sprite = new THREE.Sprite(this.own(new THREE.SpriteMaterial({ map: texture, transparent: true, depthWrite: false })) as THREE.SpriteMaterial);
-    sprite.position.set(x, baseY + 18, z);
+    sprite.position.set(x, baseY + 9.2, z);
     sprite.scale.set(6, 1.5, 1);
     this.add(sprite);
   }
