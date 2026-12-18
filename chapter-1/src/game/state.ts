@@ -13,6 +13,8 @@ export type Note = { id: string; title: string; body: string };
 
 export type SaveState = {
   version: 1;
+  /** Absent on old saves with scene-local coordinates. Keep their clues, reset the landing. */
+  coordinates?: "survey";
   name: string;
   mode: Difficulty;
   time: TimeOfDay;

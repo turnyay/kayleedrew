@@ -11,7 +11,7 @@ You play as Kaylee Drew, a curious detective with a notebook, a phone full of fr
 | 1 | **The Secret of the Lion's Bluff** | Lion's Head, Ontario — Isthmus Bay, the Bruce Trail, and the Niagara Escarpment (`44.985°N, 81.253°W`) | Playable |
 | 2 | **The Mystery of Frostpine Lodge** | A snowed-in winter lodge | Planned |
 
-Chapter 1 is a full mystery: five linked places in Lion's Head, a day-and-night cycle, close-up puzzles, a wearable wardrobe, phone-a-friend hints, a second-chance safety net, and optional two-player co-op.
+Chapter 1 takes place in one continuous Lion's Head landscape. Walk from Main Street along Moore Street and McCurdy Drive, then climb the Bruce Trail to the lookout without a scene change. The mystery includes a day-and-night cycle, close-up puzzles, a wearable wardrobe, phone-a-friend hints, Second Chance, and optional two-player co-op.
 
 ## Play Chapter 1
 
@@ -42,9 +42,9 @@ npm start
 
 - **Junior Detective** keeps an interactive task checklist and generous hints from Chloe and Sam.
 - **Senior Detective** hides the checklist, tightens puzzle tolerances, and makes the café rush a little meaner.
-- **Desktop:** point and click, drag to look around, and scroll to zoom. The cursor becomes a magnifying glass, a hand, a speech bubble, or a walking arrow. `E` interacts, `I` opens the kit, `M` the map, `N` the notebook, `P` the phone, and `T` winds the cottage clock.
-- **Phone and tablet:** tap to walk, inspect, talk, and pick up. Drag to look, pinch or use the brass buttons to zoom, and open the drawers for the map, notebook, phone, and inventory.
-- The **Lion's Head map** follows the real harbour, Main Street, beach, Bruce Trail, and lookout. Walk between places, or fast-travel to anywhere you have already been.
+- **Desktop:** start at eye level. Walk with `WASD` or arrow keys, hold `Shift` to run, drag to look around, and scroll to zoom. Click to walk, investigate, collect or talk. `V` toggles third person, `E` interacts, `I` opens the kit, `M` the map, `N` the notebook, `P` the phone, and `T` winds the clock.
+- **Phone and tablet:** tap the ground to walk or use the forward arrow for ten metres at a time. Drag to look, pinch or use the zoom buttons, tap **1st / 3rd** to change perspective, and use Kit and Bag for the other controls.
+- **Try a continuous hike:** tap the round minimap, select **Main Street**, and press **Walk**. Once there, select **Lion's Head Lookout** and press **Walk** again. The gold line follows mapped streets and trails. Use **Stop** or take over manually at any time. **Go** is a separate fast-travel shortcut unlocked by story progress. Custom waypoints off the network may require manual navigation.
 - The cottage **wardrobe mirror**, the portrait on your kit, and your partner's view all show the outfit you have equipped.
 - Stepping into a sinkhole, walking off the bluff, or forcing the vault brings up a **Second Chance** instead of ending the story.
 
@@ -61,4 +61,10 @@ chapter-1/public/geo/     Static Lion's Head layout (no API keys)
 chapter-1/shared/         Messages shared by the client and the server
 ```
 
-Landmark coordinates for the marina, harbour lighthouse, and Lion's Head Lookout are the published positions of those places. Street lines, the shoreline, and the Bruce Trail path are simplified so the map matches the real layout and still loads instantly. Williams Cave and Kaylee's cottage sit on that real corridor: the cave on the escarpment trail, the cottage on the bay shore.
+The game uses a 5 × 4 km offline survey area with 545 building footprints. Terrain and water follow Natural Resources Canada elevation data. Streets, trails and buildings use © OpenStreetMap contributors, Microsoft Global ML Building Footprints and additional LiDAR estimates. Contains information licensed under the Open Government Licence – Canada.
+
+The atlas can open the player's coordinates in Google Maps. The world is a reconstruction, not Google Street View imagery or a complete property survey. See [map sources, licences and limitations](chapter-1/DATA.md).
+
+### Regression checks
+
+With `npm run dev` running, open [the walking check](http://localhost:5173/tests/walk.html) to simulate paths between all ten map landmarks. In another terminal in `chapter-1`, run `node --test tests/room.mjs` to check that two players can share positions, outfits, pings and progress at the lookout. Restart the dev server after changes to `server/` or `shared/protocol.ts`.

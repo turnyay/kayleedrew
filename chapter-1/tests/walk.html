@@ -1,0 +1,47 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Lion’s Head walking regression</title>
+<canvas width="320" height="200" hidden></canvas>
+<pre id="result">Checking landmark approaches…</pre>
+<script type="module">
+  import { PLACES, site } from "../src/game/geo";
+  import { loadLandscape } from "../src/game/landscape";
+  import { Paths } from "../src/game/paths";
+  import { freshState } from "../src/game/state";
+  import { World } from "../src/game/world";
+
+  // Dev-only browser check. Run the same movement substeps as the game without
+  // rendering thousands of frames, or changing saves or multiplayer rooms.
+  const result = document.querySelector("#result");
+  const land = await loadLandscape();
+  const paths = new Paths(land.geo);
+  const world = new World(document.querySelector("canvas"), land);
+  world.enter("downtown", "main", freshState("Kaylee", "junior"));
+  const landmarks = Object.keys(PLACES).filter(key => key !== "alcove");
+  const failures = [];
+  let runs = 0;
+  for (const from of landmarks) {
+    for (const to of landmarks) {
+      if (from === to) continue;
+      for (const dt of [0.032, 1 / 60]) {
+        world.arrive(from);
+        const goal = site(to);
+        const steps = paths.route(world.location, goal);
+        world.follow(steps);
+        let hazard;
+        for (let t = 0; t < 1200 && world.following; t += dt) {
+          hazard = world.integrate(dt, true).hazard;
+          if (hazard) break;
+        }
+        const { x, z } = world.location;
+        if (!steps.length || hazard || Math.hypot(goal.x - x, goal.z - z) > 3) {
+          failures.push(`${from} → ${to} at ${dt}s: ${hazard?.kind ?? "blocked"} at ${x.toFixed(1)}, ${z.toFixed(1)}`);
+        }
+        runs++;
+      }
+    }
+    await new Promise(requestAnimationFrame);
+  }
+  result.textContent = `${runs - failures.length}/${runs} walks passed\n${failures.join("\n")}`;
+  result.dataset.status = failures.length ? "failed" : "passed";
+</script>

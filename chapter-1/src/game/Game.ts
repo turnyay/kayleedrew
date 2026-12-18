@@ -4,7 +4,6 @@ import {
   equipItem,
   isItemId,
   isWear,
-  isZoneId,
   type Difficulty,
   type PuzzleId,
   type ServerMsg,
@@ -22,25 +21,14 @@ import {
   vaultBlockers,
   type DialogNode,
 } from "./content";
-import { BEARINGS, ZONE_LABEL, loadGeo, padBearing, type GeoCollection } from "./geo";
+import { BEARINGS, ZONE_LABEL, padBearing, type GeoCollection } from "./geo";
+import { atlas } from "./atlas";
+import type { Landscape } from "./landscape";
 import { RoomClient } from "./net";
 import { mountPuzzle, type PuzzleHost } from "./puzzles";
 import { GameState, clearSave, freshState, loadSave, type SaveState } from "./state";
 import { Interface } from "./ui";
 import { World, type CursorKind } from "./world";
-
-const SPAWNS: Record<string, string> = {
-  "cottage>downtown": "fromCottage",
-  "downtown>cottage": "fromTown",
-  "trail>cottage": "fromTrail",
-  "downtown>marina": "fromTown",
-  "trail>marina": "fromTrail",
-  "marina>downtown": "fromTown",
-  "cottage>trail": "fromCottage",
-  "marina>trail": "fromMarina",
-  "lookout>trail": "fromLookout",
-  "trail>lookout": "fromTrail",
-};
 
 const CURSORS: CursorKind[] = ["inspect", "hand", "talk", "walk", "look", "n", "e", "s", "w"];
 
@@ -66,18 +54,17 @@ export class Game {
   private readonly ui: Interface;
   private readonly net: RoomClient;
 
-  constructor(canvas: HTMLCanvasElement, overlay: HTMLElement) {
-    this.world = new World(canvas);
+  constructor(canvas: HTMLCanvasElement, overlay: HTMLElement, land: Landscape) {
+    this.geo = land.geo;
+    this.world = new World(canvas, land);
     this.ui = new Interface(overlay);
+    atlas.walk = points => this.world.follow(points);
     this.state = new GameState(freshState("Kaylee", "junior"));
     this.net = new RoomClient((message) => this.onNet(message), (message) => this.onNetDown(message));
     this.audio.bind(window);
     this.audio.loadMute();
-    this.world.enter("cottage", "default", this.state.data);
+    this.world.enter("lookout", "default", this.state.data);
     this.world.attract = true;
-    void loadGeo().then((geo) => {
-      this.geo = geo;
-    });
     this.ui.showTitle({
       hasSave: loadSave() !== null,
       status: "",
@@ -111,6 +98,8 @@ export class Game {
     }, { passive: false });
     canvas.addEventListener("contextmenu", (event) => event.preventDefault());
     window.addEventListener("resize", () => this.world.resize());
+    window.addEventListener("blur", () => this.world.halt());
+    window.addEventListener("pagehide", () => { if (this.begun) this.state.persist(); });
     window.addEventListener("keydown", (event) => this.onKey(event, true));
     window.addEventListener("keyup", (event) => this.onKey(event, false));
   }
@@ -134,6 +123,10 @@ export class Game {
       return;
     }
     if (this.phase !== "play") return;
+    if (event.code === "KeyV" && !event.repeat) {
+      this.hudAct("view");
+      return;
+    }
     if (event.code === "KeyE") {
       const near = this.world.nearest();
       if (near) this.interact(near.id);
@@ -170,14 +163,23 @@ export class Game {
         this.state.data.x = pose.x;
         this.state.data.z = pose.z;
         this.state.data.yaw = pose.yaw;
+        const zone = this.world.district();
+        if (zone !== this.world.zone) {
+          this.world.zone = this.state.data.zone = zone;
+          if (!this.state.data.visited.includes(zone)) this.state.data.visited.push(zone);
+          this.state.data.spawn = "default";
+          this.state.touch();
+        }
         this.state.markSafe();
-        if (result.exit) this.tryTravel(result.exit.zone, result.exit.spawn);
-        else if (result.arrived) this.interact(result.arrived);
+        if (result.arrived) this.interact(result.arrived);
       }
     }
     this.syncPartner();
     this.sendPose(dt);
     this.paintMarkers();
+    const { x, z, heading, elevation } = this.world.location;
+    atlas.update(x, z, heading, elevation, this.phase === "play", this.geo, () => this.openMap());
+    if (this.phase === "play") this.ui.setNavigation(this.world.following, atlas.street || ZONE_LABEL[this.world.zone]);
     requestAnimationFrame((next) => this.frame(next));
   }
 
@@ -201,8 +203,9 @@ export class Game {
     this.state = new GameState(data);
     this.state.subscribe(() => this.refresh());
     this.world.setOutfit(data.outfit);
-    this.world.enter(data.zone, data.spawn || "default", data, true);
-    this.world.place(data.x, data.z, data.yaw);
+    this.world.enter(data.zone, data.spawn || "default", data);
+    if (data.coordinates === "survey") this.world.place(data.x, data.z, data.yaw, true);
+    Object.assign(data, this.world.pose(), { coordinates: "survey" });
     this.world.setUv(data.uvOn);
     this.audio.setScene(data.zone, data.time);
     this.state.markSafe();
@@ -293,7 +296,7 @@ export class Game {
       return;
     }
     if (message.t === "ping") {
-      if (message.zone === this.world.zone) this.world.pings.push({ x: message.x, z: message.z, until: performance.now() + 4000, name: message.from });
+      this.world.pings.push({ x: message.x, z: message.z, until: performance.now() + 4000, name: message.from });
       this.ui.say(`${message.from}: look here${message.zone === this.world.zone ? "" : ` — ${ZONE_LABEL[message.zone]}`}`);
     }
   }
@@ -317,6 +320,7 @@ export class Game {
       items: this.state.data.items,
       tab: this.tab,
       bagOpen: this.bagOpen,
+      streetView: this.world.streetView,
       toolsOpen: this.toolsOpen,
       muted: this.audio.muted,
       uvOn: this.state.data.uvOn,
@@ -328,13 +332,22 @@ export class Game {
       act: (id) => this.hudAct(id || ""),
       item: (id) => this.useItem(id || ""),
     });
+    const portrait = document.querySelector<HTMLCanvasElement>("#portrait");
+    if (portrait) this.world.drawPortrait(portrait, this.state.data.outfit);
   }
 
   private hudAct(id: string): void {
+    if (id === "walk") {
+      if (this.phase === "play") this.world.walkForward();
+      return;
+    }
+    if (id === "view") this.world.toggleView();
     if (id === "tools") this.toolsOpen = !this.toolsOpen;
     else if (id === "bag") this.bagOpen = !this.bagOpen;
-    else if (id === "clues") this.tab = "clues";
-    else if (id === "wear") this.tab = "wear";
+    else if (id === "clues" || id === "wear") {
+      this.bagOpen = this.tab !== id || !this.bagOpen;
+      this.tab = id;
+    }
     else if (id === "map") this.openMap();
     else if (id === "book") this.openBook();
     else if (id === "phone") this.openPhone();
@@ -350,8 +363,8 @@ export class Game {
   private openMap(): void {
     this.phase = "map";
     this.world.halt();
-    this.ui.showMap(this.geo, this.state.data, this.world.zone, (zone) => {
-      this.tryTravel(zone, SPAWNS[`${this.world.zone}>${zone}`] ?? "default");
+    this.ui.showMap(this.geo, this.state.data, this.world.zone, (zone, place) => {
+      this.tryTravel(zone, place ?? "default");
     }, () => this.closePanel());
     this.refresh();
   }
@@ -423,10 +436,6 @@ export class Game {
   }
 
   private tryTravel(zone: ZoneId, spawn: string): void {
-    if (zone === this.world.zone) {
-      this.closePanel();
-      return;
-    }
     if (!canVisit(zone, this.state.data)) {
       this.ui.say(zone === "lookout" ? "The torn chart is what makes the cliff path make sense." : "The trail pack is still on the cottage hooks.");
       return;
@@ -444,19 +453,18 @@ export class Game {
     this.state.data.yaw = pose.yaw;
     this.world.setOutfit(this.state.data.outfit);
     this.audio.setScene(zone, this.state.data.time);
+    this.state.markSafe();
     this.state.touch();
     this.ui.say(ZONE_LABEL[zone]);
   }
 
   private interact(id: string): void {
-    if (id === "clock") {
-      this.toggleTime();
+    if ((id === "pickup:brass-compass" || id === "pickup:torn-chart") && !canVisit("trail", this.state.data)) {
+      this.ui.say("I need the trail pack from the cottage first.");
       return;
     }
-    if (id.startsWith("exit:")) {
-      const dest = id.slice(5);
-      if (!isZoneId(dest)) return;
-      this.tryTravel(dest, SPAWNS[`${this.world.zone}>${dest}`] ?? "default");
+    if (id === "clock") {
+      this.toggleTime();
       return;
     }
     if (id.startsWith("pickup:")) {
@@ -690,9 +698,8 @@ export class Game {
   }
 
   private restage(): void {
-    const pose = this.world.pose();
+    // A partner's discovery or time change must not interrupt a long walk.
     this.world.enter(this.world.zone, "default", this.state.data, true);
-    this.world.place(pose.x, pose.z, pose.yaw);
     this.world.setOutfit(this.state.data.outfit);
     this.world.setUv(this.state.data.uvOn);
   }
@@ -711,7 +718,7 @@ export class Game {
   }
 
   private syncPartner(): void {
-    if (!this.peer || this.peer.zone !== this.world.zone) {
+    if (!this.peer) {
       this.world.showPartner(false);
       return;
     }
@@ -723,7 +730,7 @@ export class Game {
     const now = performance.now();
     this.world.pings = this.world.pings.filter((ping) => ping.until > now);
     const list: { key: string; x: number; y: number; text: string }[] = [];
-    if (this.peer && this.peer.zone === this.world.zone && this.world.partner.visible) {
+    if (this.peer && this.world.partner.visible) {
       const spot = this.world.project(this.world.partner.position.x, 2.05, this.world.partner.position.z);
       if (spot.visible) list.push({ key: "peer", x: spot.x, y: spot.y, text: this.peer.name });
     }

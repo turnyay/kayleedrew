@@ -2,21 +2,31 @@ import type { ZoneId } from "../../shared/protocol";
 
 export type LonLat = { lon: number; lat: number; name: string };
 
-/** Published and corridor anchors. Bearings are computed from these, never typed twice. */
+/** Local metres east and south, shared by the survey rasters, world and atlas. */
+export function metres(lon: number, lat: number) {
+  return { x: (lon + 81.25) * 78850, z: (44.99 - lat) * 111132 };
+}
+
+/** The cottage, café and vault are fictional. The cave is on its mapped side trail. */
 export const PLACES = {
-  cottage: { lat: 44.98355, lon: -81.2558, name: "Kaylee's Cottage" },
-  main: { lat: 44.98645, lon: -81.2516, name: "Main Street" },
-  cafe: { lat: 44.9866, lon: -81.25115, name: "Main Street Café & Bakery" },
-  beach: { lat: 44.98835, lon: -81.2517, name: "Lion's Head Beach Park" },
-  marina: { lat: 44.990708, lon: -81.249501, name: "Lion's Head Marina" },
-  lighthouse: { lat: 44.990551, lon: -81.248224, name: "Harbour Lighthouse" },
-  bannister: { lat: 44.9877, lon: -81.2467, name: "Bannister Hill" },
-  cave: { lat: 44.98815, lon: -81.2459, name: "Williams Cave" },
-  lookout: { lat: 44.98949, lon: -81.24337, name: "Lion's Head Lookout" },
-  alcove: { lat: 44.99035, lon: -81.2427, name: "Cliff Alcove" },
-  cape: { lat: 45.055, lon: -81.21, name: "Cape Dundas" },
-  cabot: { lat: 45.249, lon: -81.288, name: "Cabot Head" },
+  cottage: { lat: 44.9897121, lon: -81.2460178, name: "Kaylee's Cottage" },
+  main: { lat: 44.9870126, lon: -81.2543754, name: "Main Street" },
+  cafe: { lat: 44.9866875, lon: -81.2543997, name: "Main Street Café & Bakery" },
+  beach: { lat: 44.9884703, lon: -81.2520292, name: "Lion's Head Beach Park" },
+  marina: { lat: 44.9907019, lon: -81.2493532, name: "Lion's Head Marina" },
+  lighthouse: { lat: 44.9906119, lon: -81.2481737, name: "Harbour Lighthouse" },
+  bannister: { lat: 44.9939593, lon: -81.254312, name: "Bannister Hill" },
+  cave: { lat: 44.995093, lon: -81.2529296, name: "Williams Cave" },
+  trailhead: { lat: 44.9895771, lon: -81.2419467, name: "McCurdy Trailhead" },
+  lookout: { lat: 45.0051062, lon: -81.2271377, name: "Lion's Head Lookout" },
+  alcove: { lat: 45.0051442, lon: -81.2270577, name: "Cliff Alcove" },
 } as const;
+
+export type Site = keyof typeof PLACES;
+export function site(key: Site) {
+  const { lon, lat } = PLACES[key];
+  return metres(lon, lat);
+}
 
 export function bearingDegrees(from: LonLat, to: LonLat): number {
   const φ1 = (from.lat * Math.PI) / 180;
@@ -52,6 +62,9 @@ export type GeoFeature = {
   type: "Feature";
   properties: {
     kind: string;
+    class?: string;
+    height?: number;
+    source?: string;
     name?: string;
     id?: string;
     zone?: ZoneId;

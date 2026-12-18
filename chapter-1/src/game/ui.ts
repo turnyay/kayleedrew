@@ -1,6 +1,7 @@
-import { isZoneId, type Difficulty, type ItemId, type Outfit, type ZoneId } from "../../shared/protocol";
-import { CLUES, ITEM_META, WARDROBE, canVisit, tasks } from "./content";
-import { PLACES, ZONE_LABEL, type GeoCollection } from "./geo";
+import type { Difficulty, ItemId, Outfit, ZoneId } from "../../shared/protocol";
+import { atlas } from "./atlas";
+import { CLUES, ITEM_META, WARDROBE, tasks } from "./content";
+import type { GeoCollection } from "./geo";
 import type { Note, SaveState } from "./state";
 
 export function esc(value: string): string {
@@ -17,6 +18,7 @@ export type HudModel = {
   items: ItemId[];
   tab: "clues" | "wear";
   bagOpen: boolean;
+  streetView: boolean;
   toolsOpen: boolean;
   muted: boolean;
   uvOn: boolean;
@@ -62,7 +64,7 @@ export class Interface {
       <div id="topbar">
         <div id="identity">
           <canvas id="portrait" width="72" height="72"></canvas>
-          <div><h1>${esc(model.name)}</h1><p>${esc(model.zone)} · ${esc(model.timeLabel)}${model.room ? ` · Room ${esc(model.room)}` : ""}</p></div>
+          <div><h1>${esc(model.name)}</h1><p><span id="street">${esc(model.zone)}</span> · ${esc(model.timeLabel)}${model.room ? ` · Room ${esc(model.room)}` : ""}</p></div>
         </div>
         <div id="top-actions" class="${model.toolsOpen ? "open" : ""}">
           <button class="icon" type="button" data-act="map" data-testid="map-toggle">Map</button>
@@ -75,9 +77,13 @@ export class Interface {
         </div>
       </div>
       <div id="zoom">
+        <button class="icon" type="button" data-act="view" data-testid="view-toggle" aria-pressed="${model.streetView}" title="Change view (V)" aria-label="Change view (V)">${model.streetView?"1st":"3rd"}</button>
         <button class="icon" type="button" data-act="zin" data-testid="zoom-in">+</button>
         <button class="icon" type="button" data-act="zout" data-testid="zoom-out">−</button>
       </div>
+      <button id="advance" type="button" data-act="walk" data-testid="walk-forward" aria-label="Walk forward ten metres" title="Walk forward · W">
+        <svg viewBox="0 0 44 30" width="36" height="24" aria-hidden="true"><path d="M4 23 22 7 40 23 22 16Z" fill="currentColor" /></svg>
+      </button>
       <button id="bag-toggle" class="icon mobile-toggle" type="button" data-act="bag">Bag ${model.tasksDone}/${model.tasksTotal}</button>
       <section id="bag" class="${model.bagOpen ? "open" : ""}" data-testid="inventory">
         <div class="tabs">
@@ -92,8 +98,17 @@ export class Interface {
     this.hud.querySelectorAll<HTMLButtonElement>("[data-item]").forEach((button) => {
       button.addEventListener("click", () => on.item?.(button.dataset.item));
     });
-    const portrait = this.hud.querySelector<HTMLCanvasElement>("#portrait");
-    if (portrait) drawPortrait(portrait, model.outfit);
+  }
+
+  setNavigation(following: boolean, street: string): void {
+    const label = document.getElementById("street");
+    if (label && label.textContent !== street) label.textContent = street;
+    const advance = document.getElementById("advance");
+    if (advance && advance.classList.contains("following") !== following) {
+      advance.classList.toggle("following", following);
+      advance.title = following ? "Stop walking" : "Walk forward ten metres";
+      advance.setAttribute("aria-label", advance.title);
+    }
   }
 
   setTip(text: string): void {
@@ -138,7 +153,7 @@ export class Interface {
     wrap.className = "cover";
     wrap.innerHTML = `
       <article data-testid="title-screen">
-        <p class="eyebrow">A Christmas mystery</p>
+        <p class="eyebrow">Chapter 01 &nbsp; / &nbsp; A Christmas mystery</p>
         <h1>Kaylee Drew</h1>
         <h2>The Secret of the Lion's Bluff</h2>
         <p>Lion's Head, Ontario · Isthmus Bay</p>
@@ -146,16 +161,15 @@ export class Interface {
           <button class="brass" type="button" data-mode="junior" data-testid="mode-junior" aria-pressed="true">Junior Detective</button>
           <button class="ghost" type="button" data-mode="senior" data-testid="mode-senior" aria-pressed="false">Senior Detective</button>
         </div>
-        <label class="field">Detective name <input id="detective-name" data-testid="name-input" maxlength="24" value="Kaylee" /></label>
+        <label class="field">Detective name <input type="text" id="detective-name" data-testid="name-input" maxlength="24" value="Kaylee" /></label>
         <div class="row">
           <button class="brass" type="button" data-testid="start-solo">Solo play</button>
           <button class="brass" type="button" data-testid="create-room">Create room</button>
         </div>
-        <label class="field">Room code <input id="room-code" data-testid="code-input" maxlength="4" placeholder="ABCD" /></label>
-        <div class="row"><button class="brass" type="button" data-testid="join-room">Join room</button></div>
+        <div class="row join-row"><input type="text" aria-label="Room code" id="room-code" data-testid="code-input" maxlength="4" placeholder="Room code" /><button class="ghost" type="button" data-testid="join-room">Join room</button></div>
         ${opts.hasSave ? `<div class="row"><button class="ghost" type="button" data-testid="continue-game">Continue</button></div>` : ""}
         <p class="status" data-testid="title-status">${esc(opts.status)}</p>
-        <p>Desktop: drag to look, click to walk. E interacts. I bag, M map, N notes, P phone, T clock.</p>
+        <small>Drag to look · Tap or use WASD to walk · V changes view</small>
       </article>`;
     this.modal.replaceChildren(wrap);
     let mode: Difficulty = "junior";
@@ -253,26 +267,8 @@ export class Interface {
     this.modal.replaceChildren(wrap);
   }
 
-  showMap(geo: GeoCollection | null, state: SaveState, here: ZoneId, onTravel: (zone: ZoneId) => void, onClose: () => void): void {
-    const wrap = document.createElement("div");
-    wrap.className = "sheet";
-    const zones: ZoneId[] = ["cottage", "downtown", "marina", "trail", "lookout"];
-    wrap.innerHTML = `<section class="panel" data-testid="map"><h2>Lion's Head</h2><div class="map-layout"><canvas id="map-canvas" width="640" height="480"></canvas><div class="places"></div></div><div class="row"><button class="brass" type="button" data-testid="puzzle-close">Close</button></div></section>`;
-    const places = wrap.querySelector<HTMLElement>(".places");
-    for (const zone of zones) {
-      const button = document.createElement("button");
-      button.type = "button";
-      button.className = zone === here ? "brass" : "ghost";
-      button.dataset.testid = `travel-${zone}`;
-      button.textContent = ZONE_LABEL[zone];
-      button.disabled = !canVisit(zone, state);
-      button.addEventListener("click", () => onTravel(zone));
-      places?.append(button);
-    }
-    const canvas = wrap.querySelector<HTMLCanvasElement>("#map-canvas");
-    if (canvas) paintMap(canvas, geo, here, (zone) => onTravel(zone));
-    wrap.querySelector("[data-testid=puzzle-close]")?.addEventListener("click", onClose);
-    this.modal.replaceChildren(wrap);
+  showMap(geo: GeoCollection | null, state: SaveState, here: ZoneId, onTravel: (zone: ZoneId, place?: string) => void, onClose: () => void): void {
+    atlas.showMap(this.modal, geo, state, here, onTravel, onClose);
   }
 
   showFatal(message: string, onSecond: () => void): void {
@@ -307,143 +303,4 @@ export class Interface {
     wrap.querySelector("[data-testid=return-bluff]")?.addEventListener("click", onReturn);
     this.modal.replaceChildren(wrap);
   }
-}
-
-function drawPortrait(canvas: HTMLCanvasElement, outfit: Outfit): void {
-  const ctx = canvas.getContext("2d");
-  if (!ctx) return;
-  ctx.clearRect(0, 0, 72, 72);
-  ctx.fillStyle = "#eadcc4";
-  ctx.beginPath();
-  ctx.arc(36, 36, 34, 0, Math.PI * 2);
-  ctx.fill();
-  const coat = outfit.outer === "slicker" ? "#e1b000" : outfit.outer === "trench" ? "#c4a574" : outfit.torso === "flannel" ? "#8f2e2a" : outfit.torso === "sweater" ? "#ead9c2" : "#2f4f5f";
-  ctx.fillStyle = coat;
-  ctx.fillRect(16, 46, 40, 22);
-  ctx.fillStyle = "#e2b898";
-  ctx.beginPath();
-  ctx.arc(36, 32, 14, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = "#3a2418";
-  ctx.fillRect(22, 18, 28, 10);
-  if (outfit.hat === "bucket-hat") {
-    ctx.fillStyle = "#c2a36b";
-    ctx.fillRect(18, 16, 36, 6);
-  } else if (outfit.hat === "beanie") {
-    ctx.fillStyle = "#6e2f3a";
-    ctx.beginPath();
-    ctx.arc(36, 20, 14, Math.PI, 0);
-    ctx.fill();
-  }
-  if (outfit.glasses) {
-    ctx.strokeStyle = "#6a3e22";
-    ctx.lineWidth = 2;
-    ctx.strokeRect(26, 30, 8, 6);
-    ctx.strokeRect(38, 30, 8, 6);
-  }
-  if (outfit.charm) {
-    ctx.fillStyle = "#e4c56a";
-    ctx.beginPath();
-    ctx.arc(52, 52, 4, 0, Math.PI * 2);
-    ctx.fill();
-  }
-}
-
-function paintMap(canvas: HTMLCanvasElement, geo: GeoCollection | null, here: ZoneId, onTravel: (zone: ZoneId) => void): void {
-  const ctx = canvas.getContext("2d");
-  if (!ctx) return;
-  const width = canvas.width;
-  const height = canvas.height;
-  ctx.fillStyle = "#d7e6c8";
-  ctx.fillRect(0, 0, width, height);
-  const points = Object.entries(PLACES).filter(([key]) => ["cape", "cabot"].includes(key) === false).map(([, place]) => place);
-  let minLon = Math.min(...points.map((p) => p.lon), -81.27);
-  let maxLon = Math.max(...points.map((p) => p.lon), -81.24);
-  let minLat = Math.min(...points.map((p) => p.lat), 44.982);
-  let maxLat = Math.max(...points.map((p) => p.lat), 44.992);
-  if (geo) {
-    for (const feature of geo.features) {
-      const coords = feature.geometry.type === "Point" ? [feature.geometry.coordinates] : feature.geometry.type === "LineString" ? feature.geometry.coordinates : feature.geometry.coordinates[0] ?? [];
-      for (const pair of coords) {
-        const lon = pair[0];
-        const lat = pair[1];
-        if (lon === undefined || lat === undefined || lon < -81.3 || lat > 45.01) continue;
-        minLon = Math.min(minLon, lon);
-        maxLon = Math.max(maxLon, lon);
-        minLat = Math.min(minLat, lat);
-        maxLat = Math.max(maxLat, lat);
-      }
-    }
-  }
-  const pad = 18;
-  const project = (lon: number, lat: number) => ({
-    x: pad + ((lon - minLon) / (maxLon - minLon || 1)) * (width - pad * 2),
-    y: pad + (1 - (lat - minLat) / (maxLat - minLat || 1)) * (height - pad * 2),
-  });
-  const drawLine = (coords: number[][], color: string, widthPx: number) => {
-    ctx.beginPath();
-    coords.forEach((pair, index) => {
-      const lon = pair[0];
-      const lat = pair[1];
-      if (lon === undefined || lat === undefined) return;
-      const p = project(lon, lat);
-      if (index === 0) ctx.moveTo(p.x, p.y);
-      else ctx.lineTo(p.x, p.y);
-    });
-    ctx.strokeStyle = color;
-    ctx.lineWidth = widthPx;
-    ctx.stroke();
-  };
-  if (geo) {
-    for (const feature of geo.features) {
-      if (feature.geometry.type === "Polygon") {
-        const ring = feature.geometry.coordinates[0] ?? [];
-        ctx.beginPath();
-        ring.forEach((pair, index) => {
-          const lon = pair[0];
-          const lat = pair[1];
-          if (lon === undefined || lat === undefined) return;
-          const p = project(lon, lat);
-          if (index === 0) ctx.moveTo(p.x, p.y);
-          else ctx.lineTo(p.x, p.y);
-        });
-        ctx.closePath();
-        ctx.fillStyle = feature.properties.name === "Georgian Bay" ? "#3e9aa8" : "#7ec8c3";
-        ctx.fill();
-      }
-    }
-    for (const feature of geo.features) {
-      if (feature.geometry.type !== "LineString") continue;
-      const kind = feature.properties.kind;
-      drawLine(feature.geometry.coordinates, kind === "trail" ? "#2f6b4f" : kind === "cliff" ? "#8d8478" : "#8d6a45", kind === "trail" ? 3 : 2);
-    }
-  }
-  const markers: { zone: ZoneId; x: number; y: number }[] = [];
-  const named: { zone: ZoneId; name: string; lon: number; lat: number }[] = [
-    { zone: "cottage", ...PLACES.cottage },
-    { zone: "downtown", name: "Main Street", lon: PLACES.main.lon, lat: PLACES.main.lat },
-    { zone: "marina", ...PLACES.marina },
-    { zone: "marina", ...PLACES.lighthouse },
-    { zone: "trail", ...PLACES.cave },
-    { zone: "lookout", ...PLACES.lookout },
-  ];
-  ctx.font = "13px Palatino, Georgia, serif";
-  ctx.textAlign = "left";
-  for (const place of named) {
-    const p = project(place.lon, place.lat);
-    ctx.fillStyle = place.zone === here ? "#8f2d2d" : "#1c3a34";
-    ctx.beginPath();
-    ctx.arc(p.x, p.y, place.zone === here ? 7 : 5, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = "#2a2118";
-    ctx.fillText(place.name, p.x + 8, p.y - 6);
-    markers.push({ zone: place.zone, x: p.x, y: p.y });
-  }
-  canvas.onclick = (event) => {
-    const rect = canvas.getBoundingClientRect();
-    const x = ((event.clientX - rect.left) / rect.width) * width;
-    const y = ((event.clientY - rect.top) / rect.height) * height;
-    const hit = markers.find((marker) => Math.hypot(marker.x - x, marker.y - y) < 16);
-    if (hit && isZoneId(hit.zone)) onTravel(hit.zone);
-  };
 }

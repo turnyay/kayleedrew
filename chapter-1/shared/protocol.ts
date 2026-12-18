@@ -159,7 +159,8 @@ export function parseOutfit(value: unknown): Outfit | null {
 }
 
 function finite(value: unknown): value is number {
-  return typeof value === "number" && Number.isFinite(value) && Math.abs(value) < 400;
+  // The survey frame extends 3.5 km east and 3 km north of the harbour.
+  return typeof value === "number" && Number.isFinite(value) && Math.abs(value) < 3600;
 }
 
 export function parseClient(raw: unknown): ClientMsg | null {

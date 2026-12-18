@@ -31,7 +31,14 @@ Lion's Head, Ontario (`44.985°N, 81.253°W`). Bruce Peninsula, Isthmus Bay, Nia
 ### Lion's Head, in stylized 3D
 
 - [x] Interactive map / fast-travel panel of the real town layout
-- [x] Smooth walking inside each zone and paths between vantage points
+- [x] One continuous world with district names instead of scene transitions
+- [x] Eye-level walking, forward-step control and optional third-person camera
+- [x] Real streets, piers and trails on a persistent minimap and zoomable atlas with elevation, current coordinates and Google Maps link
+- [x] Route selection and guided walking separate from optional fast travel
+- [x] Verify all ten landmarks in both directions at two movement step sizes (180 walks)
+- [x] Sample the 2023 Bruce Peninsula LiDAR terrain, forest cover and distant horizon
+- [x] Generate buildings and collision from 545 footprints, including 82 estimated roofs
+- [ ] Validate remaining gaps and individual façades against licensed local reference data
 - [x] Procedural textures, warm light, turquoise Georgian Bay water, pines and cedars, skybox
 - [x] Photographic pass: real shadows without a dark disk, fresnel bay water, white pine and cliff cedar, stratified limestone, Golden Afternoon and a readable Starlight Night
 - [x] **Kaylee's Cottage** — bay window, wardrobe mirror, corkboard, vintage alarm clock, trail gear, customizable cottage layout

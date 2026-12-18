@@ -383,5 +383,5 @@ export const TEX = {
 };
 
 export function matte(color: string, map?: THREE.Texture, extra?: Partial<THREE.MeshStandardMaterialParameters>): THREE.MeshStandardMaterial {
-  return new THREE.MeshStandardMaterial({ color, map, roughness: 0.86, metalness: 0.04, ...extra });
+  return new THREE.MeshStandardMaterial({ color, map: map ?? null, roughness: 0.86, metalness: 0.04, ...extra });
 }

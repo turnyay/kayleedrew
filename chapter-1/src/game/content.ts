@@ -176,7 +176,7 @@ export function phoneHint(who: "chloe" | "sam", state: SaveState, tier: number):
     ],
     dial: [
       "Chloe: Open the compass and sight the lion until it sits in the notch.",
-      junior ? "Chloe: A shade south of east. Read the dial." : "Chloe: The notch is the answer. Don't ask me for a number I already watched you earn.",
+      junior ? "Chloe: Just east of northeast. Read the dial." : "Chloe: The notch is the answer. Don't ask me for a number I already watched you earn.",
       junior ? `Chloe: Set it to ${harbour} degrees.` : "Chloe: If the brow sits in the notch, lock it. I'm not repeating the degree.",
     ],
     nora: [
@@ -423,7 +423,7 @@ function hugh(state: SaveState, junior: boolean): DialogNode {
     title: "Hugh's sight line",
     body: junior
       ? `From the harbour dock, the lion's brow bears ${harbour}°. That is Bearing 1. The wreck book comes after the notch agrees.`
-      : "From the harbour dock, sight the lion's brow. It sits a shade south of east, where the escarpment takes the bay. The compass notch will agree when you are honest.",
+      : "From the harbour dock, sight the lion's brow. It sits just east of northeast, where the escarpment takes the bay. The compass notch will agree when you are honest.",
   };
   const teach: DialogNode["choices"][number] = {
     label: "Teach me the sight.",
@@ -465,8 +465,8 @@ function hugh(state: SaveState, junior: boolean): DialogNode {
     return {
       speaker: "Captain Hugh MacLeod",
       text: junior
-        ? `That crest is Mara Hargreave's, keeper here in 1887. From this dock the lion's brow sits ${harbour} degrees — a shade south of east, where the escarpment takes Isthmus Bay. Sight it on your compass. The schooner in the margin can wait one honest look.`
-        : "That crest is Mara Hargreave's. She drew the lion the way this dock sees it: brow on the escarpment, chin in the bay, a shade south of east. Your compass can finish the sentence. I won't say the number for someone who hasn't asked to be taught.",
+        ? `That crest is Mara Hargreave's, keeper here in 1887. From this dock the lion's brow sits ${harbour} degrees — just east of northeast, where the escarpment takes Isthmus Bay. Sight it on your compass. The schooner in the margin can wait one honest look.`
+        : "That crest is Mara Hargreave's. She drew the lion the way this dock sees it: brow on the escarpment, chin in the bay, just east of northeast. Your compass can finish the sentence. I won't say the number for someone who hasn't asked to be taught.",
       choices: [teach, wreck, { label: "I'll look first." }],
     };
   }
