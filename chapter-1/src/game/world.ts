@@ -555,9 +555,9 @@ export class World {
       group.visible =
         !group.position.lengthSq() || (group.position.x - this.px) ** 2 + (group.position.z - this.pz) ** 2 < 220 ** 2;
     }
-    const bob = this.moving ? Math.abs(Math.sin(this.strideClock * 8)) * (this.running ? 0.066 : 0.035) : 0;
     const gy = this.foot(this.px, this.pz);
-    this.player.position.set(this.px, gy + bob, this.pz);
+    // The rig already moves the hips and lifts the returning foot.
+    this.player.position.set(this.px, gy, this.pz);
     this.player.rotation.y = this.face;
     this.uvLight.position.set(this.px, gy + 1.3, this.pz);
     animateWalk(this.rig, this.moving, this.strideClock, this.running);
