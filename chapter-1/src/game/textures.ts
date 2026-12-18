@@ -130,40 +130,14 @@ export const TEX = {
       for (let i = 0; i < 10; i += 1) ctx.fillRect((i * 41) % 120, (i * 17) % 110, 3, 2);
     }),
   dirt: () =>
-    paint("dirt", 128, 128, (ctx) => {
-      ctx.fillStyle = "#8a6844";
-      ctx.fillRect(0, 0, 128, 128);
-      const tones = ["#6a4a2e", "#a07850", "#5c3e28", "#c4a06a", "#7a5a3c", "#4e3422"];
-      for (let i = 0; i < 42; i += 1) {
-        const x = (i * 41) % 128;
-        const y = (i * 23) % 128;
-        const r = 8 + (i % 6) * 3;
-        const g = ctx.createRadialGradient(x, y, 1, x, y, r);
-        g.addColorStop(0, tones[i % tones.length] ?? "#8a6844");
-        g.addColorStop(1, "rgba(138,104,68,0)");
-        ctx.fillStyle = g;
-        ctx.beginPath();
-        ctx.arc(x, y, r, 0, Math.PI * 2);
-        ctx.fill();
-      }
+    paint("dirt", 32, 32, (ctx) => {
+      ctx.fillStyle = "#b08458";
+      ctx.fillRect(0, 0, 32, 32);
     }),
   grass: () =>
-    paint("grass", 128, 128, (ctx) => {
+    paint("grass", 32, 32, (ctx) => {
       ctx.fillStyle = "#7eae46";
-      ctx.fillRect(0, 0, 128, 128);
-      const tones = ["rgba(150,196,78,0.85)", "rgba(92,150,52,0.8)", "rgba(214,196,96,0.7)", "rgba(70,120,42,0.75)", "rgba(176,186,74,0.7)"];
-      for (let i = 0; i < 22; i += 1) {
-        const x = (i * 41) % 128;
-        const y = (i * 27) % 128;
-        const r = 22 + (i % 3) * 8;
-        const g = ctx.createRadialGradient(x, y, 4, x, y, r);
-        g.addColorStop(0, tones[i % tones.length] ?? "rgba(126,174,70,0.5)");
-        g.addColorStop(1, "rgba(126,174,70,0)");
-        ctx.fillStyle = g;
-        ctx.beginPath();
-        ctx.arc(x, y, r, 0, Math.PI * 2);
-        ctx.fill();
-      }
+      ctx.fillRect(0, 0, 32, 32);
     }),
   blade: () => {
     const texture = paint("blade", 64, 96, (ctx) => {

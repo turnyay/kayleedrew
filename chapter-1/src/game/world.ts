@@ -91,10 +91,12 @@ uniform float uDay;
 void main(){
   vec3 dir = normalize(vPos);
   float h = dir.y;
-  float lift = smoothstep(-0.015, 0.04, h);
+  float lift = smoothstep(0.0, 0.1, h);
   vec3 col = mix(uHorizon, uTop, lift);
-  float band = exp(-max(h, 0.0) * 28.0);
-  col = mix(col, uHorizon, band * 0.45 * uDay);
+  float band = exp(-h * h * 500.0);
+  col = mix(col, uHorizon, band * 0.8 * uDay);
+  vec3 sea = mix(vec3(0.55, 0.7, 0.8), vec3(0.07, 0.11, 0.18), 1.0 - uDay);
+  col = mix(col, sea, smoothstep(0.008, -0.1, h));
   vec3 sunDir = normalize(uSun);
   float sunDot = max(dot(dir, sunDir), 0.0);
   float disk = pow(sunDot, mix(40.0, 220.0, uDay));
@@ -954,7 +956,7 @@ export class World {
   }
 
   private tufts(count: number, area: Bounds, avoid: (x: number, z: number) => boolean = () => false): void {
-    const geo = this.g(new THREE.PlaneGeometry(0.62, 0.92));
+    const geo = this.g(new THREE.PlaneGeometry(0.7, 0.7));
     const mat = this.own(new THREE.MeshStandardMaterial({
       map: TEX.blade(),
       color: "#ffffff",
@@ -976,10 +978,10 @@ export class World {
       const x = area.minX + rnd() * (area.maxX - area.minX);
       const z = area.minZ + rnd() * (area.maxZ - area.minZ);
       if (avoid(x, z)) continue;
-      const s = 0.75 + rnd() * 0.85;
-      dummy.position.set(x, this.foot(x, z) + 0.46 * s, z);
+      const s = 0.85 + rnd() * 0.7;
+      dummy.position.set(x, this.foot(x, z) + 0.34 * s, z);
       dummy.rotation.set(0, rnd() * Math.PI, 0);
-      dummy.scale.set(s, 0.85 + rnd() * 0.7, 1);
+      dummy.scale.set(s * (0.85 + rnd() * 0.4), s, 1);
       dummy.updateMatrix();
       meshA.setMatrixAt(n, dummy.matrix);
       dummy.rotateY(Math.PI / 2);
@@ -1496,6 +1498,7 @@ export class World {
     const segX = 48;
     const segZ = 64;
     const positions = new Float32Array((segX + 1) * (segZ + 1) * 3);
+    const colors = new Float32Array((segX + 1) * (segZ + 1) * 3);
     const uvs = new Float32Array((segX + 1) * (segZ + 1) * 2);
     const indices: number[] = [];
     for (let j = 0; j <= segZ; j += 1) {
@@ -1508,6 +1511,10 @@ export class World {
         positions[n * 3 + 2] = z;
         uvs[n * 2] = x / 2.4;
         uvs[n * 2 + 1] = z / 2.4;
+        const patch = 0.86 + 0.14 * (0.5 + 0.5 * Math.sin(x * 0.16 + 0.7) * Math.cos(z * 0.12));
+        colors[n * 3] = patch * 0.82;
+        colors[n * 3 + 1] = patch;
+        colors[n * 3 + 2] = patch * 0.48;
       }
     }
     for (let j = 0; j < segZ; j += 1) {
@@ -1518,10 +1525,11 @@ export class World {
     }
     const geo = this.g(new THREE.BufferGeometry());
     geo.setAttribute("position", new THREE.BufferAttribute(positions, 3));
+    geo.setAttribute("color", new THREE.BufferAttribute(colors, 3));
     geo.setAttribute("uv", new THREE.BufferAttribute(uvs, 2));
     geo.setIndex(indices);
     geo.computeVertexNormals();
-    const mesh = new THREE.Mesh(geo, this.paint("slope", TEX.grass(), 1, 1, "#ffffff"));
+    const mesh = new THREE.Mesh(geo, this.paint("slope", TEX.grass(), 1, 1, "#ffffff", { vertexColors: true, roughness: 0.94 }));
     mesh.receiveShadow = true;
     mesh.castShadow = false;
     mesh.userData.ground = true;
@@ -1555,7 +1563,7 @@ export class World {
     geo.setAttribute("uv", new THREE.BufferAttribute(new Float32Array(uvs), 2));
     geo.setIndex(indices);
     geo.computeVertexNormals();
-    const pathMat = this.paint("climb", TEX.dirt(), 1, 1, "#f3e6d0");
+    const pathMat = this.paint("climb", TEX.dirt(), 1, 1, "#e7c9a2");
     pathMat.side = THREE.DoubleSide;
     const mesh = new THREE.Mesh(geo, pathMat);
     mesh.receiveShadow = true;
@@ -1577,7 +1585,9 @@ export class World {
     this.water(0, -36, 90, 36, -2.2, 0);
     this.horizonRidge(0, 58, 80, 7, 14);
     const caveY = this.trailHeight(-1, 7.1);
-    this.strata(-1, caveY + 1.15, 7.15, 3.2, 2.4, 1.8, false);
+    this.boulder(-1.7, 7.55, 1.55, false);
+    this.boulder(0.35, 7.7, 1.25, false);
+    this.boulder(-0.4, 8.15, 1.05, false);
     this.obstacles.push({ x: -1, z: 7.35, r: 1.15 });
     const mouth = new THREE.Mesh(this.g(new THREE.CircleGeometry(0.55, 10)), this.own(matte("#1a1614")));
     mouth.position.set(-1, caveY + 0.85, 6.2);
@@ -1605,7 +1615,7 @@ export class World {
     this.tree(-5.2, 6.8, false, "white", 1, this.foot(-5.2, 6.8));
     this.tree(2.2, 9.4, true, "white", 0.9, this.foot(2.2, 9.4));
     this.scatter(26, { minX: -15, maxX: 11, minZ: -6, maxZ: 12 }, false, (x, z) => this.nearSpine(x, z, 1.7) || (Math.abs(x + 1) < 2.2 && z > 5.2 && z < 8));
-    this.tufts(320, { minX: -15, maxX: 11, minZ: -6, maxZ: 12 }, (x, z) => this.nearSpine(x, z, 0.85));
+    this.tufts(1100, { minX: -15, maxX: 11, minZ: -6, maxZ: 12 }, (x, z) => this.nearSpine(x, z, 0.45));
     this.flowers(56, { minX: -14, maxX: 10, minZ: -5, maxZ: 11 }, (x, z) => this.nearSpine(x, z, 1.05));
     this.pebbles(36, { minX: -14, maxX: 10, minZ: -5, maxZ: 12 }, (x, z) => this.nearSpine(x, z, 0.9));
     this.sink(-7.4, 6.2);
@@ -1693,21 +1703,48 @@ export class World {
     this.tree(x * 0.92, z + 0.2, false, undefined, 0.7, 0.15);
   }
 
+  private boulder(x: number, z: number, scale: number, block = false): void {
+    const y = this.foot(x, z);
+    const parts: [number, number, number, number, number, string][] = [
+      [0, 0.42, 0, 1, 0.7, "#b9b6aa"],
+      [0.42, 0.78, 0.16, 0.68, 0.5, "#9aaa78"],
+      [-0.34, 0.58, -0.12, 0.55, 0.42, "#d4cfc2"],
+    ];
+    parts.forEach(([ox, oy, oz, s, sy, color], i) => {
+      const mesh = new THREE.Mesh(
+        this.g(new THREE.DodecahedronGeometry(0.8, 0)),
+        this.paint(`rock${color}`, TEX.stone(), 1, 1, color),
+      );
+      mesh.position.set(x + ox * scale, y + oy * scale, z + oz * scale);
+      mesh.scale.set(s * scale, sy * scale, s * scale * 0.9);
+      mesh.rotation.set(i * 0.4, i * 0.9, 0.15);
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      this.add(mesh);
+    });
+    if (block) this.obstacles.push({ x, z, r: 0.75 * scale });
+  }
+
   private crag(x: number, z: number, w: number, h: number, d: number): void {
-    const base = this.foot(x, z);
-    this.strata(x, base + h * 0.45, z, w, h, d, true);
+    this.boulder(x, z, Math.max(w, h, d) * 0.5, true);
   }
 
   private horizonRidge(x: number, z: number, width: number, height: number, baseY: number): void {
-    this.strata(x, baseY + height * 0.42, z, width, height * 0.85, 6, false, ["#8d927c", "#6a6558"]);
-    const cap = this.plot(this.paint("ridgegrass", TEX.grass(), Math.max(2, width / 8), 2, "#d5e2a4"), x, z, width * 0.92, 7, baseY + height * 0.82);
-    cap.receiveShadow = false;
-    cap.userData.ground = false;
-    const count = Math.max(5, Math.round(width / 12));
-    for (let i = 0; i < count; i += 1) {
-      const px = x - width * 0.42 + (count === 1 ? 0 : (i / (count - 1)) * width * 0.84);
-      const scale = 0.55 + (i % 4) * 0.28;
-      this.tree(px, z + (i % 3) * 1.3, i % 5 === 0, undefined, scale, baseY + height * 0.82);
+    const hills = Math.max(4, Math.round(width / 18));
+    for (let i = 0; i < hills; i += 1) {
+      const px = x - width * 0.42 + (hills === 1 ? 0 : (i / (hills - 1)) * width * 0.84);
+      const h = height * (0.45 + (i % 3) * 0.28);
+      const mesh = new THREE.Mesh(
+        this.g(new THREE.DodecahedronGeometry(1, 0)),
+        this.paint(`hill${i % 3}`, TEX.grass(), 1, 1, i % 2 ? "#8fb85a" : "#6f9450"),
+      );
+      mesh.position.set(px, baseY + h * 0.45, z + (i % 2) * 4);
+      mesh.scale.set(Math.min(7.5, (width / hills) * 0.42), h * 1.35, 5.5);
+      mesh.rotation.y = i * 0.5;
+      mesh.castShadow = false;
+      mesh.receiveShadow = false;
+      this.add(mesh);
+      if (i % 2 === 0) this.tree(px, z + (i % 2) * 2.2, false, undefined, 0.6 + (i % 3) * 0.25, baseY + h * 0.55);
     }
   }
 
@@ -1731,8 +1768,8 @@ export class World {
     this.plot(this.paint("rimgrass", TEX.grass(), 3, 2, "#e7f0c8"), -8.2, 6.4, 7.2, 9.2, 0.04);
     this.plot(this.paint("rimgrass", TEX.grass(), 3, 2, "#e7f0c8"), 9.6, 7.4, 5.4, 7.2, 0.04);
     this.cliffSkirt();
-    this.buttress(-3.6, 0.35);
-    this.buttress(3.8, 0.1);
+    this.buttress(-2.5, 0.15);
+    this.buttress(2.7, -0.05);
     this.water(0, -48, 240, 150, -22, 1);
     const rail = this.paint("rail", TEX.wood(), 2, 1, "#6b4228");
     this.solid(9, 0.48, 0.1, rail, -6.4, 0.28, 1.45, true);
@@ -1746,11 +1783,11 @@ export class World {
       this.add(root);
     }
     this.sway.push(...this.zoneGroup.children.filter((child) => child.position.z < 1.2 && child.position.y > 1));
-    this.tufts(180, { minX: -11, maxX: 11, minZ: 2.2, maxZ: 11 }, (x, z) => Math.abs(x) < 2.2 && z < 8);
+    this.tufts(260, { minX: -11, maxX: 11, minZ: 2.2, maxZ: 11 }, (x, z) => Math.abs(x) < 1.6 && z < 6);
     this.flowers(28, { minX: -10, maxX: 10, minZ: 3, maxZ: 10 }, (x, z) => Math.abs(x) < 2.4 && z < 8);
     this.pebbles(22, { minX: -9, maxX: 9, minZ: 1.4, maxZ: 8 });
-    this.horizonRidge(0, -78, 140, 5, -22);
-    this.strata(8, 0.9, 1.55, 2.6, 1.8, 1.5, true);
+    this.horizonRidge(0, -64, 80, 9, -22);
+    this.boulder(8.1, 1.7, 1.35, true);
     const door = new THREE.Mesh(this.g(new THREE.BoxGeometry(0.8, 1.15, 0.1)), this.paint("vaultdoor", TEX.wood(), 1, 1, "#8a6a3a"));
     door.position.set(8, 0.7, 2.45);
     door.castShadow = true;
