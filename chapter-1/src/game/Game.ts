@@ -154,7 +154,8 @@ export class Game {
     this.audio.update(dt);
     this.audio.setScene(this.world.zone, this.state.data.time);
     const pose = this.world.pose();
-    if (this.phase === "play" && Math.hypot(pose.x - this.lastPose.x, pose.z - this.lastPose.z) > 0.04) this.audio.step();
+    if (this.phase === "play" && Math.hypot(pose.x - this.lastPose.x, pose.z - this.lastPose.z) > 0.04)
+      this.audio.step(this.world.running);
     this.lastPose = pose;
     if (this.phase === "play") {
       if (result.hazard) {

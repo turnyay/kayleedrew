@@ -923,15 +923,16 @@ export function applyOutfit(rig: AvatarRig, outfit: Outfit) {
   rig.charm.visible = outfit.charm;
 }
 
-export function animateWalk(rig: AvatarRig, moving: boolean, time: number): void {
+export function animateWalk(rig: AvatarRig, moving: boolean, time: number, running = false): void {
   const phase = time * 8,
     stride = moving ? Math.cos(phase) : 0,
     lift = moving ? Math.sin(phase) : 0;
   const breath = Math.sin(time * 2.2);
-  rig.pelvis.position.y = moving ? -0.081 + 0.046 * lift * lift : 0;
-  rig.body.rotation.set(moving ? 0.084 : 0.009 * breath, -0.108 * stride, 0.024 * lift);
-  rig.leftArm.rotation.x = -0.46 * stride;
-  rig.rightArm.rotation.x = 0.46 * stride;
+  rig.pelvis.position.y = moving ? (running ? -0.14 + 0.115 * lift * lift : -0.081 + 0.046 * lift * lift) : 0;
+  rig.body.rotation.set(moving ? (running ? 0.24 : 0.084) : 0.009 * breath, -0.108 * stride, 0.024 * lift);
+  const swingArm = (running ? 0.79 : 0.46) * stride;
+  rig.leftArm.rotation.x = -swingArm;
+  rig.rightArm.rotation.x = swingArm;
   rig.braid.rotation.set(0.054 + 0.038 * breath + 0.15 * lift * lift, 0, 0.15 * lift + 0.043 * breath);
   rig.scarf.rotation.set(moving ? 0.48 + 0.14 * lift : 0.063 + 0.052 * breath, 0, 0.11 * stride + 0.049 * breath);
   rig.bag.rotation.x = 0.06 + 0.087 * lift;
@@ -943,8 +944,8 @@ export function animateWalk(rig: AvatarRig, moving: boolean, time: number): void
     b = KNEE - ANKLE;
   for (let i = 0; i < 2; i++) {
     const rising = Math.max(0, -SIDES[i] * lift);
-    const down = a + b + rig.pelvis.position.y - 0.163 * rising;
-    const forward = SIDES[i] * stride * 0.34;
+    const down = a + b + rig.pelvis.position.y - (running ? 0.32 : 0.163) * rising;
+    const forward = SIDES[i] * stride * (running ? 0.45 : 0.34);
     const bend = moving
       ? Math.acos(THREE.MathUtils.clamp((down * down + forward * forward - a * a - b * b) / (2 * a * b), -1, 1))
       : 0;

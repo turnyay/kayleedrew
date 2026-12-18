@@ -41,6 +41,7 @@ npm start
 ### How to play
 
 - **Start on Bruin Street.** Walk up to the green door or tap it to enter Kaylee's cottage. The purple trail pack is on the table. The back door leads to the garden. From the front porch, cross the road and follow the break in the hedge down to the limestone shore of Isthmus Bay.
+- **Getting around:** click or tap a destination at least six metres away outdoors and Kaylee runs, slowing down as she approaches. She walks for short trips and indoors. The camera moves closer inside and pulls back when you leave.
 - **Junior Detective** keeps an interactive task checklist and generous hints from Chloe and Sam.
 - **Senior Detective** hides the checklist, tightens puzzle tolerances, and makes the café rush a little meaner.
 - **Desktop:** start in third person. Walk with `WASD` or arrow keys, hold `Shift` to run, drag to look around, and scroll to zoom. Click to walk, investigate, collect or talk. `V` switches between third person and first person, `E` interacts, `I` opens the kit, `M` the map, `N` the notebook, `P` the phone, and `T` winds the clock.

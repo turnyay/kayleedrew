@@ -95,9 +95,9 @@ export class Soundscape {
     this.timer = 1.35 + (this.noteIndex % 3) * 0.25;
   }
 
-  step(): void {
+  step(running = false): void {
     const now = performance.now();
-    if (now - this.stepAt < 320) return;
+    if (now - this.stepAt < (running ? 215 : 320)) return;
     this.stepAt = now;
     this.blip(140 + Math.random() * 40, 0.05, 0.03);
   }

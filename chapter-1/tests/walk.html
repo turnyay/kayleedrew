@@ -52,6 +52,11 @@
     for (let i = 0; i < 200 && world.keys.size; i++) world.integrate(0.02, true);
     world.halt();
   }
+  function advanceCamera(frames = 50) {
+    for (let i = 0; i < frames; i++) world.integrate(0.02, false);
+    world.updateCamera();
+    return world.camera.fov;
+  }
   world.arrive("cottage");
   check(!world.streetView && world.camera.position.distanceTo(world.player.position) > 3, "Start in third person");
   const road = cabinLocal(world.location.x, world.location.z);
@@ -59,15 +64,41 @@
   check(road.z > 14 && road.z < 20 && land.ground(shore.x, shore.z) < 1.5, "Road between porch and shore");
   check(!land.insideBuilding(CABIN.x, CABIN.z), "No duplicate building inside cottage");
   check(land.group.children.some(m => m.name === "Bruin Street limestone" && m.count > 100), "Rocky shore");
+  for (const metres of [3, 8, 22]) {
+    world.arrive("cottage");
+    const start = world.location;
+    const end = cabinWorld(metres, road.z);
+    world.moveTo(end);
+    world.integrate(0.02, true);
+    const speed = Math.hypot(world.location.x - start.x, world.location.z - start.z) / 0.02;
+    check(metres === 3 ? !world.running && speed < 6 : world.running && speed > 9, `Outdoor pace at ${metres}m`);
+    for (let i = 0; i < 300 && world.dest; i++) world.integrate(0.02, true);
+    check(!world.running && Math.hypot(world.location.x - end.x, world.location.z - end.z) < 0.36, "Stop at clicked point");
+  }
+  world.arrive("cottage");
+  world.walkForward();
+  world.integrate(0.02, true);
+  check(world.running, "Run to the outdoor forward-button target");
+  world.key(true, "KeyW");
+  world.integrate(0.02, true);
+  check(!world.running && !world.dest, "Manual movement cancels automatic running");
+  world.halt();
   world.toggleView();
   check(world.streetView, "Optional first person");
+  const eyeFov = world.camera.fov;
   forward();
   check(world.inside, "First-person walk through front door");
+  check(advanceCamera() < eyeFov, "First-person lens tightens indoors");
   world.toggleView();
   world.arrive("cottage");
   check(!world.inside && paths.streetAt(world.location) === "Bruin Street", "Street entrance location");
+  world.zoom(2);
+  const outdoorDistance = world.dist;
   forward();
   check(world.inside && world.room.visible && !world.exterior.visible, "Walk through front door");
+  const entryFov = world.camera.fov;
+  const enteringFov = advanceCamera(6);
+  check(entryFov > enteringFov && enteringFov > advanceCamera(), "Ease in through front door");
   check(inRoom(world.camera.position.x, world.camera.position.z) &&
     world.camera.position.distanceTo(world.player.position) > 1.9, "Room camera behind Kaylee");
   const initialFov = world.camera.fov;
@@ -78,6 +109,14 @@
   const wall = cabinWorld(3, 4.6);
   check(!world.free(wall.x, wall.z), "Room walls must block walking");
   const saved = world.pose();
+  world.moveTo(cabinWorld(-5, -3));
+  world.integrate(0.02, true);
+  check(!world.running && Math.hypot(world.location.x - saved.x, world.location.z - saved.z) < 0.06, "Walk on long indoor taps");
+  world.crossDoor("street");
+  const exitFov = world.camera.fov;
+  const exitingFov = advanceCamera(6);
+  check(exitFov < exitingFov && exitingFov < advanceCamera(), "Ease out through front door");
+  check(world.dist === outdoorDistance, "Keep the player's outdoor zoom");
   world.arrive("main");
   world.place(saved.x, saved.z, saved.yaw, true);
   check(world.inside, "Restore indoor location");

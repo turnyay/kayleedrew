@@ -33,6 +33,7 @@ export type CursorKind = "walk" | "look" | "inspect" | "hand" | "talk" | "n" | "
 
 type Bounds = { minX: number; maxX: number; minZ: number; maxZ: number };
 const GLSL1 = THREE.GLSL1;
+const RUN_DISTANCE = 6; // metres from Kaylee when the destination is selected
 const defaults: Record<ZoneId, Site> = {
   cottage: "cottage",
   downtown: "main",
@@ -51,7 +52,8 @@ export class World {
   attract = false;
   streetView = false;
   private eyeFov = 81;
-  private roomFov = 78;
+  private roomFov = 62;
+  private roomBlend = 0;
   private stride = 0;
   hover: { kind: CursorKind; label: string } | null = null;
   partnerVisible = false;
@@ -84,12 +86,14 @@ export class World {
   private lookYaw = 0.15;
   private lookPitch = 0.42;
   private dist = 7.2;
-  private dest: { x: number; z: number; id?: string } | null = null;
+  private dest: (Point & { id?: string; run?: boolean }) | null = null;
   private route: Point[] = [];
   following = false;
   private keys = new Set<string>();
   private clock = 0;
   private moving = false;
+  private strideClock = 0;
+  running = false;
   private time: "day" | "night" = "day";
   private pointers = new Map<number, { x: number; y: number }>();
   private pinch: number | null = null;
@@ -316,11 +320,18 @@ export class World {
   }
 
   place(x: number, z: number, yaw: number, restoreView = false): void {
+    if (restoreView) this.lookYaw = yaw - Math.PI;
+    this.relocate(x, z, yaw, false);
+  }
+
+  private relocate(x: number, z: number, yaw: number, throughDoor: boolean) {
     this.px = x;
     this.pz = z;
     this.face = yaw;
     this.setRoom(inRoom(x, z));
-    if (restoreView) this.lookYaw = yaw - Math.PI;
+    // Restore saves and fast-travel immediately; only doors animate the zoom.
+    if (!throughDoor) this.roomBlend = Number(this.indoor);
+    this.doorCrossed = throughDoor;
     this.halt();
     this.player.position.set(x, this.foot(x, z), z);
     this.player.rotation.y = yaw;
@@ -353,7 +364,13 @@ export class World {
       this.halt();
       return;
     }
-    this.dest = { x: this.px - Math.sin(this.lookYaw) * 10, z: this.pz - Math.cos(this.lookYaw) * 10 };
+    this.moveTo({ x: this.px - Math.sin(this.lookYaw) * 10, z: this.pz - Math.cos(this.lookYaw) * 10 });
+  }
+
+  private moveTo({ x, z }: Point, id?: string) {
+    // Latch the pace for this click, not for each successive movement step.
+    const run = !this.indoor && Math.hypot(x - this.px, z - this.pz) >= RUN_DISTANCE;
+    this.dest = { x, z, id, run };
   }
 
   follow(points: Point[]) {
@@ -371,6 +388,7 @@ export class World {
 
   halt(): void {
     this.dest = null;
+    this.running = this.moving = false;
     this.following = false;
     this.route = [];
     this.keys.clear();
@@ -537,12 +555,12 @@ export class World {
       group.visible =
         !group.position.lengthSq() || (group.position.x - this.px) ** 2 + (group.position.z - this.pz) ** 2 < 220 ** 2;
     }
-    const bob = this.moving ? Math.abs(Math.sin(this.clock * 8)) * 0.035 : 0;
+    const bob = this.moving ? Math.abs(Math.sin(this.strideClock * 8)) * (this.running ? 0.066 : 0.035) : 0;
     const gy = this.foot(this.px, this.pz);
     this.player.position.set(this.px, gy + bob, this.pz);
     this.player.rotation.y = this.face;
     this.uvLight.position.set(this.px, gy + 1.3, this.pz);
-    animateWalk(this.rig, this.moving, this.clock);
+    animateWalk(this.rig, this.moving, this.strideClock, this.running);
     if (this.partner.visible) animateWalk(this.partnerRig, true, this.clock + 1);
     this.updateCamera();
     this.updateShadows();
@@ -562,19 +580,18 @@ export class World {
 
   private integrate(dt: number, allowMove: boolean): { hazard: Hazard | null; arrived?: string } {
     this.clock += dt;
+    const roomTarget = Number(this.indoor);
+    if (this.roomBlend !== roomTarget) {
+      this.roomBlend = THREE.MathUtils.damp(this.roomBlend, roomTarget, 8, dt);
+      if (Math.abs(this.roomBlend - roomTarget) < 0.001) this.roomBlend = roomTarget;
+    }
     if (this.attract) this.lookYaw = 2.07 + 0.13 * Math.sin(this.clock * 0.095);
     let arrived: string | undefined;
+    const startX = this.px, startZ = this.pz;
+    this.running = false;
     if (allowMove) {
-      const speed =
-        (this.indoor
-          ? 2.6
-          : this.keys.has("ShiftLeft") || this.keys.has("ShiftRight")
-            ? 10
-            : this.following
-              ? 6
-              : this.streetView
-                ? 3.65
-                : 5.4) * dt;
+      const sprint = !this.indoor && (this.keys.has("ShiftLeft") || this.keys.has("ShiftRight"));
+      const walk = this.indoor ? 2.6 : this.streetView ? 3.65 : 5.4;
       let mx = 0;
       let mz = 0;
       const forwardX = -Math.sin(this.lookYaw);
@@ -602,6 +619,8 @@ export class World {
         this.following = false;
         this.route.length = 0;
         const len = Math.hypot(mx, mz) || 1;
+        this.running = sprint;
+        const speed = (sprint ? 10 : walk) * dt;
         this.face = Math.atan2(mx, mz);
         this.step((mx / len) * speed, (mz / len) * speed);
       } else if (this.dest) {
@@ -610,16 +629,12 @@ export class World {
         const len = Math.hypot(dx, dz);
         // Keep side-by-side clues visible in a narrow portrait view.
         const reach = this.streetView && this.camera.aspect < 0.75 && this.dest.id?.startsWith("pickup:") ? 3.2 : 1.9;
-        if (
-          len <
-          (this.dest.id?.startsWith("door:")
-            ? 0.9
-            : this.dest.id
-              ? reach
-              : this.following && this.route.length === 0
-                ? 2.25
-                : 0.35)
-        ) {
+        const stop = this.dest.id?.startsWith("door:")
+          ? 0.9
+          : this.dest.id
+            ? reach
+            : this.following && this.route.length === 0 ? 2.25 : 0.35;
+        if (len < stop) {
           arrived = this.dest.id;
           this.dest = this.route.shift() ?? null;
           if (!this.dest) this.following = false;
@@ -629,21 +644,19 @@ export class World {
             const angle = this.face + Math.PI - this.lookYaw;
             this.lookYaw += Math.atan2(Math.sin(angle), Math.cos(angle)) * Math.min(1, dt * 5);
           }
-          const beforeX = this.px,
-            beforeZ = this.pz;
+          // Ease down to a walk before doors, pickups and the final footstep.
+          const run = this.dest.run && !this.indoor ? THREE.MathUtils.smoothstep(len - stop, 0.3, 1.8) : 0;
+          this.running = sprint || run > 0.5;
+          const pace = this.following && !this.indoor ? 6 : walk;
+          const speed = (sprint ? 10 : THREE.MathUtils.lerp(pace, 10, run)) * dt;
           this.step((dx / len) * speed, (dz / len) * speed);
-          if (Math.hypot(this.px - beforeX, this.pz - beforeZ) < speed * 0.015) this.halt();
+          if (Math.hypot(this.px - startX, this.pz - startZ) < speed * 0.015) this.halt();
         }
       }
     }
-    this.moving =
-      allowMove &&
-      (this.dest !== null ||
-        this.keys.has("KeyW") ||
-        this.keys.has("KeyA") ||
-        this.keys.has("KeyS") ||
-        this.keys.has("KeyD") ||
-        this.keys.has("ArrowUp"));
+    this.moving = roomTarget === Number(this.indoor) && (this.px !== startX || this.pz !== startZ);
+    this.running &&= this.moving;
+    this.strideClock += dt * (this.running ? 1.65 : 1);
     const hazard = allowMove ? this.hazardAt(this.px, this.pz) : null;
     return { hazard, arrived };
   }
@@ -713,11 +726,14 @@ export class World {
     if (!hit) return null;
     if (hit.hot) {
       const d = Math.hypot(hit.hot.x - this.px, hit.hot.z - this.pz);
-      if (d < (hit.hot.id.startsWith("door:") ? 1.1 : 2.3)) return { id: hit.hot.id, immediate: true };
-      this.dest = { x: hit.hot.x, z: hit.hot.z, id: hit.hot.id };
+      if (d < (hit.hot.id.startsWith("door:") ? 1.1 : 2.3)) {
+        this.halt();
+        return { id: hit.hot.id, immediate: true };
+      }
+      this.moveTo(hit.hot, hit.hot.id);
       return { id: hit.hot.id };
     }
-    if (hit.point) this.dest = { x: hit.point.x, z: hit.point.z };
+    if (hit.point) this.moveTo(hit.point);
     return {};
   }
 
@@ -827,11 +843,10 @@ export class World {
     const p = cabinWorld(door.x, door.z + direction * clearance);
     // Keep the remainder of a guided walk if it passes through the street door.
     const onward = this.following ? this.route : [];
-    this.lookYaw = CABIN.yaw + (direction > 0 ? Math.PI : 0) + (entering ? (key === "street" ? -0.16 : 0.54) : 0);
+    this.lookYaw = CABIN.yaw + (direction > 0 ? Math.PI : 0) + (entering ? (key === "street" ? -0.32 : 0.54) : 0);
     this.lookPitch = this.streetView ? 0.12 : entering ? 0.33 : 0.21;
-    this.place(p.x, p.z, this.lookYaw + Math.PI);
+    this.relocate(p.x, p.z, this.lookYaw + Math.PI, true);
     if (onward.length) this.follow(onward);
-    this.doorCrossed = true;
   }
 
   private hazardAt(x: number, z: number): Hazard | null {
@@ -847,20 +862,18 @@ export class World {
     const gy = this.foot(this.px, this.pz);
     const cam = this.camera.position;
     const eye = this.streetView && !this.attract;
-    const fov = eye ? this.eyeFov : this.indoor ? this.roomFov : this.camera.aspect < 0.75 ? 71 : 60;
-    if (this.camera.fov !== fov) {
-      this.camera.fov = fov;
-      this.camera.updateProjectionMatrix();
-    }
+    const portrait = this.camera.aspect < 0.75;
+    let fov: number;
     if (eye) {
-      this.stride += ((this.moving ? Math.sin(this.clock * 9) * 0.019 : 0) - this.stride) * 0.32;
+      fov = this.eyeFov * (1 - 0.17 * this.roomBlend);
+      this.stride += ((this.moving ? Math.sin(this.strideClock * 9) * 0.019 : 0) - this.stride) * 0.32;
       cam.set(this.px, gy + 1.62 + this.stride, this.pz);
       this.camera.rotation.set(-this.lookPitch, this.lookYaw, 0, "YXZ");
     } else {
       // Slightly off-centre follow framing leaves doors and clues ahead visible.
-      const shoulder = this.camera.aspect < 0.75 ? 0.32 : 0.58;
-      const aimY = gy + (this.indoor ? 1.12 : 1.29);
-      const distance = this.indoor ? Math.min(this.dist, 3.45) : this.dist;
+      const shoulder = portrait ? 0.32 : 0.58;
+      const aimY = gy + THREE.MathUtils.lerp(1.29, 1.12, this.roomBlend);
+      const distance = THREE.MathUtils.lerp(this.dist, 2.55, this.roomBlend);
       this.aim.set(this.px, aimY, this.pz);
       cam.set(
         this.px + Math.sin(this.lookYaw) * distance * cos + Math.cos(this.lookYaw) * shoulder,
@@ -884,6 +897,15 @@ export class World {
       }
       const depth = (cam.x - this.px) * Math.sin(this.lookYaw) + (cam.z - this.pz) * Math.cos(this.lookYaw);
       this.camera.rotation.set(-Math.atan2(cam.y - aimY, Math.max(0.01, depth)), this.lookYaw, 0, "YXZ");
+      // The porch wall limits how far the camera can pull back on exit.
+      // Widen the lens until there is room to return to the outdoor distance.
+      const clearance = Math.hypot(cam.x - this.px, cam.y - aimY, cam.z - this.pz);
+      const wide = (portrait ? 73 : 64) + 20 * (1 - THREE.MathUtils.smoothstep(clearance, 1.8, 4.2));
+      fov = THREE.MathUtils.lerp(wide, this.roomFov + (portrait ? 6 : 0), this.roomBlend);
+    }
+    if (this.camera.fov !== fov) {
+      this.camera.fov = fov;
+      this.camera.updateProjectionMatrix();
     }
     this.stars.position.copy(cam);
     this.starBright.position.copy(cam);
