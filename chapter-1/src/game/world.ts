@@ -1,13 +1,13 @@
 import * as THREE from "three";
-import type { Outfit, ZoneId } from "../../shared/protocol";
+import type { ItemId, Outfit, ZoneId } from "../../shared/protocol";
 import { animateWalk, applyOutfit, createAvatar, createLocal, type AvatarRig } from "./avatar";
-import { COTTAGE_PROPS } from "./cottageLayout";
+import { CABIN, COTTAGE_PROPS, DOORS, cabinLocal, cabinWorld, inRoom, type Door } from "./cottageLayout";
 import { TEX, matte } from "./textures";
 import { site, type Site } from "./geo";
 import { PADS, LAKE, LIMITS, type Landscape } from "./landscape";
 import type { Point } from "./paths";
 import { buildHarbour } from "./harbour";
-import { dressCottage, dressTown } from "./interiors";
+import { cottageExterior, cottageItem, cottagePorches, dressCottage, dressTown } from "./interiors";
 import { Wilds } from "./wilds";
 import { SKY_FRAG, SKY_VERT, WATER_FRAG, WATER_VERT, noiseTile } from "./atmosphere";
 import type { SaveState } from "./state";
@@ -59,6 +59,14 @@ export class World {
   private readonly rig: AvatarRig;
   private readonly partnerRig: AvatarRig;
   private zoneGroup = new THREE.Group();
+  private room!: THREE.Group;
+  private exterior!: THREE.Group;
+  private indoor = false;
+  private readonly roomTargets = new Set<Hotspot>();
+  private doorCrossed = false;
+  get inside() {
+    return this.indoor;
+  }
   private geos: THREE.BufferGeometry[] = [];
   private owned: THREE.Material[] = [];
   private hotspots: Hotspot[] = [];
@@ -67,7 +75,7 @@ export class World {
   private readonly sites = new THREE.Group();
   private wild!: Wilds;
   private staged = "";
-  private currentPad = PADS.cottage;
+  private currentPad: (typeof PADS)[keyof typeof PADS] = PADS.cottage;
   private groundTargets: THREE.Object3D[] = [];
   private px = 0;
   private pz = 1;
@@ -288,7 +296,10 @@ export class World {
 
   showPartner(zoneMatch: boolean): void {
     this.partner.visible =
-      zoneMatch && this.partnerVisible && this.partner.position.distanceToSquared(this.player.position) < 250000;
+      zoneMatch &&
+      this.partnerVisible &&
+      inRoom(this.partner.position.x, this.partner.position.z) === this.inside &&
+      this.partner.position.distanceToSquared(this.player.position) < 250000;
   }
 
   setUv(on: boolean): void {
@@ -307,6 +318,7 @@ export class World {
     this.px = x;
     this.pz = z;
     this.face = yaw;
+    this.setRoom(inRoom(x, z));
     if (restoreView) this.lookYaw = yaw - Math.PI;
     this.halt();
     this.player.position.set(x, this.foot(x, z), z);
@@ -360,7 +372,7 @@ export class World {
 
   /** Attach hand-modelled landmarks to the survey's common frame.
    * Hotspots, colliders and visible meshes get the same rigid transform. */
-  private stage(pad: typeof PADS.cottage, build: () => void) {
+  private stage(pad: (typeof PADS)[keyof typeof PADS], build: () => void) {
     this.currentPad = pad;
     const group = (this.zoneGroup = new THREE.Group());
     group.position.set(pad.x, pad.y, pad.z);
@@ -385,10 +397,43 @@ export class World {
     this.time = state.time;
     if (state.time !== this.staged) {
       this.clearZone();
+      this.roomTargets.clear();
       this.stage(PADS.cottage, () => {
+        this.room = this.zoneGroup;
         this.buildCottage(state);
         dressCottage(this.zoneGroup, this.time === "night");
+        this.hotspots.forEach((h) => this.roomTargets.add(h));
       });
+      this.stage(PADS.cottage, () => {
+        this.exterior = this.zoneGroup;
+        cottageExterior(this.exterior, this.time === "night");
+        this.flowers(36, { minX: -6, maxX: 6, minZ: -5.85, maxZ: -5.24 }, (x) => Math.abs(x + 2.4) < 1.8);
+        // The dolostone beach continues on both sides of the deck.
+        for (const side of [-1, 1]) {
+          for (let i = 0; i < 28; i++) {
+            const x = side * (3.8 + i * 0.56),
+              z = 9.3 + Math.sin(i * 2.31) * 1.15 - side * i * 0.06;
+            const y = this.localY(x, z);
+            if (y < -3.3) continue;
+            this.wild.rock(x, y - 0.19, z, 0.56 + 0.29 * Math.sin(i * 4), 0.28 + 0.16 * Math.cos(i * 2), 0.47, true);
+          }
+        }
+      });
+      this.stage(PADS.cottage, () => {
+        cottagePorches(this.zoneGroup, this.time === "night");
+        for (const [key, door] of Object.entries(DOORS)) {
+          const panel = new THREE.Mesh(this.g(new THREE.BoxGeometry(1.34, 2.27, 0.38)), this.own(matte("#a6372c")));
+          panel.position.set(door.x, 1.19, door.z);
+          this.hot(panel, {
+            id: `door:${key}`,
+            kind: "inspect",
+            label: key === "street" ? "Cottage door" : "Deck door",
+            x: door.x,
+            z: door.z,
+          });
+        }
+      });
+      this.setRoom(this.indoor);
       this.stage(PADS.cafe, () => {
         this.buildDowntown(state);
         dressTown(this.zoneGroup, this.time === "night");
@@ -423,7 +468,7 @@ export class World {
   private arrive(key: Site) {
     // Local offsets, look azimuth, pitch and follow distance at each landing.
     const views: Partial<Record<Site, number[]>> = {
-      cottage: [0.85, 3.95, 0.015, 0.19, 5.35],
+      cottage: [-2.4, -11.5, Math.PI, 0.06, 4.3],
       cafe: [1, 5.2, 0.22, 0.1, 5.4],
       main: [0, 0, 3.55, 0.03, 5.9],
       marina: [-2.2, 8, 0.35, 0.12, 5.9],
@@ -435,7 +480,7 @@ export class World {
       trailhead: [0, 3, 3.26, 0.1, 5.4],
     };
     const [dx, dz, azimuth, pitch, distance] = views[key]!;
-    const { x, z } = site(key);
+    const { x, z } = key === "cottage" ? CABIN : site(key);
     const yaw = Object.values(PADS).find((p) => p.key === key)?.yaw ?? 0;
     this.lookYaw = azimuth + yaw;
     this.lookPitch = this.streetView && !this.attract && key === "lookout" ? 0.23 : pitch;
@@ -453,7 +498,7 @@ export class World {
     if (Math.hypot(x - PADS.lookout.x, z - PADS.lookout.z) < 65) return "lookout";
     if (x > 520 && z < 350) return "trail";
     if (x < 0 && z < -335) return "trail";
-    if (x > 180 && z < 215) return "cottage";
+    if (Math.hypot(x - CABIN.x, z - CABIN.z) < 21) return "cottage";
     if (z < 220 && x > -305) return "marina";
     return "downtown";
   }
@@ -473,9 +518,14 @@ export class World {
         break;
       }
     }
+    if (this.doorCrossed) {
+      this.doorCrossed = false;
+      this.renderer.domElement.animate([{ opacity: 0.18 }, { opacity: 1 }], { duration: 265, easing: "ease-out" });
+    }
     this.land.update(this.px, this.pz, this.skyUniforms.uTime, this.time === "day");
     this.skyUniforms.uTime.value = this.clock;
     for (const group of this.sites.children) {
+      if (group === this.room || group === this.exterior) continue;
       group.visible =
         !group.position.lengthSq() || (group.position.x - this.px) ** 2 + (group.position.z - this.pz) ** 2 < 220 ** 2;
     }
@@ -495,7 +545,8 @@ export class World {
       this.starBright.rotation.y = this.clock * 0.004;
     }
     this.renderMirror();
-    this.player.visible = !this.streetView || this.attract;
+    this.player.visible =
+      (!this.streetView || this.attract) && Math.hypot(this.camera.position.x - this.px, this.camera.position.z - this.pz) > 0.55;
     this.renderer.render(this.scene, this.camera);
     this.player.visible = true;
     return { hazard, arrived };
@@ -507,7 +558,15 @@ export class World {
     let arrived: string | undefined;
     if (allowMove) {
       const speed =
-        (this.keys.has("ShiftLeft") || this.keys.has("ShiftRight") ? 10 : this.following ? 6 : this.streetView ? 3.65 : 5.4) * dt;
+        (this.indoor
+          ? 2.6
+          : this.keys.has("ShiftLeft") || this.keys.has("ShiftRight")
+            ? 10
+            : this.following
+              ? 6
+              : this.streetView
+                ? 3.65
+                : 5.4) * dt;
       let mx = 0;
       let mz = 0;
       const forwardX = -Math.sin(this.lookYaw);
@@ -543,7 +602,16 @@ export class World {
         const len = Math.hypot(dx, dz);
         // Keep side-by-side clues visible in a narrow portrait view.
         const reach = this.streetView && this.camera.aspect < 0.75 && this.dest.id?.startsWith("pickup:") ? 3.2 : 1.9;
-        if (len < (this.dest.id ? reach : this.following && this.route.length === 0 ? 2.25 : 0.35)) {
+        if (
+          len <
+          (this.dest.id?.startsWith("door:")
+            ? 0.9
+            : this.dest.id
+              ? reach
+              : this.following && this.route.length === 0
+                ? 2.25
+                : 0.35)
+        ) {
           arrived = this.dest.id;
           this.dest = this.route.shift() ?? null;
           if (!this.dest) this.following = false;
@@ -576,7 +644,7 @@ export class World {
     let best: Hotspot | null = null;
     let bestD = 2.3;
     for (const hot of this.hotspots) {
-      if (!hot.mesh.visible) continue;
+      if (!this.available(hot)) continue;
       const d = Math.hypot(hot.x - this.px, hot.z - this.pz);
       if (d < bestD) {
         best = hot;
@@ -637,7 +705,7 @@ export class World {
     if (!hit) return null;
     if (hit.hot) {
       const d = Math.hypot(hit.hot.x - this.px, hit.hot.z - this.pz);
-      if (d < 2.3) return { id: hit.hot.id, immediate: true };
+      if (d < (hit.hot.id.startsWith("door:") ? 1.1 : 2.3)) return { id: hit.hot.id, immediate: true };
       this.dest = { x: hit.hot.x, z: hit.hot.z, id: hit.hot.id };
       return { id: hit.hot.id };
     }
@@ -690,6 +758,17 @@ export class World {
   private step(dx: number, dz: number): void {
     const nx = this.px + dx;
     const nz = this.pz + dz;
+    if (Math.abs(nx - CABIN.x) < 10 && Math.abs(nz - CABIN.z) < 10) {
+      const p = cabinLocal(nx, nz);
+      for (const key of ["street", "deck"] as const) {
+        const door = DOORS[key];
+        const d = (p.z - door.z) * door.side;
+        if (Math.abs(p.x - door.x) < 0.66 && (this.indoor ? d > -0.42 : d < 0.42) && Math.abs(d) < 0.55) {
+          this.crossDoor(key);
+          return;
+        }
+      }
+    }
     if (this.free(nx, nz)) {
       this.px = nx;
       this.pz = nz;
@@ -701,10 +780,49 @@ export class World {
 
   private free(x: number, z: number): boolean {
     if (x < LIMITS.minX || x > LIMITS.maxX || z < LIMITS.minZ || z > LIMITS.maxZ) return false;
+    if (this.indoor || (Math.abs(x - CABIN.x) < 12 && Math.abs(z - CABIN.z) < 12)) {
+      const p = cabinLocal(x, z);
+      if (this.indoor) {
+        if (Math.abs(p.x) > 5.69 || Math.abs(p.z) > 4.31) return false;
+        if (Math.abs(p.x) > 1.64 && Math.abs(p.x) < 5.62 && p.z > 3.33) return false;
+      } else if (Math.abs(p.x) < 6.52 && Math.abs(p.z) < 5.08) return false;
+    }
     const floor = this.foot(x, z);
     const rise = floor - this.foot(this.px, this.pz);
     if (floor < 0.08 || rise > Math.max(0.12, Math.hypot(x - this.px, z - this.pz) * 1.45) || rise < -0.85) return false;
     return !this.land.insideBuilding(x, z) && !this.obstacles.some((o) => (o.x - x) ** 2 + (o.z - z) ** 2 < (o.r + 0.38) ** 2);
+  }
+
+  private available(h: Hotspot) {
+    if (!h.mesh.visible) return false;
+    if (h.id.startsWith("door:")) {
+      if (this.indoor) return true;
+      const local = cabinLocal(this.px, this.pz);
+      return h.id === "door:street" ? local.z < -4.7 : local.z > 4.7;
+    }
+    return this.roomTargets.has(h) === this.indoor;
+  }
+
+  private setRoom(inside: boolean) {
+    this.indoor = inside;
+    this.room.visible = inside;
+    this.exterior.visible = !inside;
+    this.sun.shadow.needsUpdate = true;
+    this.mirrorDirty = true;
+  }
+
+  crossDoor(key: Door) {
+    const door = DOORS[key],
+      entering = !this.indoor;
+    const direction = entering ? -door.side : door.side;
+    const p = cabinWorld(door.x, door.z + direction * (entering ? 1.1 : 1.35));
+    // Keep the remainder of a guided walk if it passes through the street door.
+    const onward = this.following ? this.route : [];
+    this.lookYaw = CABIN.yaw + (direction > 0 ? Math.PI : 0) + (entering && key === "street" ? 0.54 : 0);
+    this.lookPitch = entering ? 0.12 : key === "deck" ? 0.115 : 0.05;
+    this.place(p.x, p.z, this.lookYaw + Math.PI);
+    if (onward.length) this.follow(onward);
+    this.doorCrossed = true;
   }
 
   private hazardAt(x: number, z: number): Hazard | null {
@@ -736,6 +854,20 @@ export class World {
         this.pz + Math.cos(this.lookYaw) * this.dist * cos,
       );
       cam.y = Math.max(cam.y, this.foot(cam.x, cam.z) + 0.85);
+      // A follow camera must stop at the first wall, from either side.
+      if (this.indoor || Math.hypot(this.px - CABIN.x, this.pz - CABIN.z) < 25) {
+        for (let i = 1; i <= 64; i++) {
+          const t = i / 64;
+          const p = cabinLocal(this.px + (cam.x - this.px) * t, this.pz + (cam.z - this.pz) * t);
+          const blocked = this.indoor
+            ? Math.abs(p.x) > 5.8 || Math.abs(p.z) > 4.3 || (cam.y - gy - 1.55) * t > 0.96
+            : Math.abs(p.x) < 6.6 && Math.abs(p.z) < 5.15;
+          if (blocked) {
+            cam.lerp(this.aim.set(this.px, gy + 1.55, this.pz), 1 - (i - 1) / 64);
+            break;
+          }
+        }
+      }
       this.camera.lookAt(this.px, gy + 1.52, this.pz);
     }
     this.stars.position.copy(cam);
@@ -773,7 +905,7 @@ export class World {
   }
 
   private updateSnow(dt: number): void {
-    const show = this.time === "night" || this.snowCelebrate;
+    const show = !this.indoor && (this.time === "night" || this.snowCelebrate);
     this.snow.visible = show;
     if (!show) return;
     const mat = this.snow.material as THREE.PointsMaterial;
@@ -789,7 +921,7 @@ export class World {
   }
 
   private renderMirror(): void {
-    if (!this.mirrorMesh || !this.mirrorCam || !this.mirrorRT || this.zone !== "cottage") return;
+    if (!this.indoor || !this.mirrorMesh || !this.mirrorCam || !this.mirrorRT) return;
     // A shadow pass into this small target corrupts the directional shadow map and paints a dark disk over the scene.
     if (Math.hypot(this.px - PADS.cottage.x, this.pz - PADS.cottage.z) > 11) return;
     if (!this.mirrorDirty && this.clock - this.mirrorTime < (this.moving || this.partner.visible ? 0.1 : 0.5)) return;
@@ -988,6 +1120,10 @@ export class World {
   }
 
   private tree(x: number, z: number, cedar = false, blaze?: "white" | "blue", scale = 1) {
+    const pad = this.currentPad,
+      c = Math.cos(pad.yaw),
+      s = Math.sin(pad.yaw);
+    if (this.land.onRoad(pad.x + x * c + z * s, pad.z + z * c - x * s)) return;
     const y = this.localY(x, z);
     this.wild.tree(x, y, z, scale, cedar);
     if (blaze) {
@@ -1219,20 +1355,19 @@ export class World {
   }
 
   private buildCottage(state: SaveState): void {
-    const floor = new THREE.Mesh(this.g(new THREE.PlaneGeometry(12.2, 6.6)), this.paint("floor", TEX.wood(), 5, 3));
+    const floor = new THREE.Mesh(this.g(new THREE.PlaneGeometry(12.5, 9.6)), this.paint("floor", TEX.wood(), 5, 4));
     floor.rotation.x = -Math.PI / 2;
-    floor.position.set(0, 0.02, -1.15);
+    floor.position.set(0, 0.02, 0);
     floor.receiveShadow = true;
     floor.userData.ground = true;
     this.add(floor);
     const plaster = this.paint("plaster", TEX.plaster(), 2, 2);
     const wood = this.paint("trim", TEX.wood(), 2, 1);
-    this.solid(5.4, 2.7, 0.28, plaster, -4.2, 1.35, -4.7);
+    this.solid(5.3, 2.8, 0.28, plaster, -3.6, 1.35, -4.7);
     this.solid(5.0, 2.7, 0.28, plaster, 3.6, 1.35, -4.7);
     this.solid(2.2, 0.85, 0.28, plaster, 0.1, 0.42, -4.7);
     this.solid(2.2, 0.5, 0.28, plaster, 0.1, 2.45, -4.7);
-    this.solid(0.28, 2.7, 8, plaster, -6.2, 1.35, -1, true);
-    this.solid(0.28, 2.7, 4.2, plaster, 6.2, 1.35, -2.6, true);
+    for (const x of [-6.2, 6.2]) this.solid(0.28, 2.8, 9.6, plaster, x, 1.35, 0);
     this.solid(12.4, 0.18, 0.12, wood, 0, 0.1, -4.52);
     this.solid(2.4, 2.2, 0.16, wood, -4.6, 1.1, -4.52);
     this.solid(1.15, 2.05, 0.32, wood, 3.8, 1.02, -4.48);
@@ -1289,8 +1424,9 @@ export class World {
       this.g(new THREE.PlaneGeometry(1.2, 0.8)),
       this.own(new THREE.MeshBasicMaterial({ transparent: true, opacity: 0 })),
     );
-    windowHot.position.set(0.1, 1.6, -4.4);
-    this.hot(windowHot, { id: "inspect:window", kind: "inspect", label: "Bay window", x: 0.1, z: -3.2 });
+    windowHot.position.set(2.8, 1.6, 4.55);
+    windowHot.rotation.y = Math.PI;
+    this.hot(windowHot, { id: "inspect:window", kind: "inspect", label: "Bay window", x: 2.8, z: 3.1 });
     const hearthHot = new THREE.Mesh(
       this.g(new THREE.BoxGeometry(0.7, 0.5, 0.08)),
       this.own(new THREE.MeshBasicMaterial({ transparent: true, opacity: 0 })),
@@ -1300,16 +1436,20 @@ export class World {
     const blotter = new THREE.Mesh(this.g(new THREE.BoxGeometry(0.42, 0.02, 0.3)), matte("#efe6d4"));
     blotter.position.set(-3.2, 0.82, -2.75);
     this.hot(blotter, { id: "inspect:blotter", kind: "inspect", label: "Blotter", x: -2.6, z: -2.15 });
-    if (!state.items.includes("glasses")) this.pickup("pickup:glasses", "Tortoiseshell glasses", -2.2, 0.9, -1.6, "#6a3e22");
-    if (!state.items.includes("flannel")) this.pickup("pickup:flannel", "Plaid flannel", -1.2, 0.85, 0.6, "#8f2e2a");
-    if (!state.items.includes("cottage-key")) this.pickup("pickup:cottage-key", "Cottage key", 1.5, 1.05, 0.4, "#d4b15a");
-    if (!state.items.includes("bucket-hat")) this.pickup("pickup:bucket-hat", "Explorer bucket hat", 1.9, 1.2, 1.1, "#c2a36b");
-    if (!state.items.includes("uv-flashlight")) this.pickup("pickup:uv-flashlight", "Trail pack", 1.2, 0.9, 1.5, "#6d5cff");
-    this.lampPost(4.6, 2.4);
-    this.tree(-4.6, 3.1, true, undefined, 1.15);
-    this.tree(5.2, 2.8, false, undefined, 1);
-    this.tufts(90, { minX: -6, maxX: 6, minZ: 2.4, maxZ: 6.8 });
-    this.flowers(18, { minX: -5, maxX: 5, minZ: 2.6, maxZ: 6.2 });
+    const collectible = (id: ItemId, label: string, x: number, y: number, z: number) => {
+      if (state.items.includes(id)) return;
+      const model = cottageItem(id);
+      model.position.set(x, y, z);
+      const pick = new THREE.Mesh(this.g(new THREE.BoxGeometry(0.42, 0.39, 0.34)), this.own(new THREE.MeshBasicMaterial()));
+      pick.visible = false;
+      model.add(pick);
+      this.hot(model, { id: `pickup:${id}`, kind: "pickup", label, x, z });
+    };
+    collectible("glasses", "Tortoiseshell glasses", -3.12, 0.86, -2.97);
+    collectible("flannel", "Plaid flannel", -1.42, 0.64, 0.58);
+    collectible("cottage-key", "Cottage key", 1.5, 1.065, 0.22);
+    collectible("bucket-hat", "Explorer bucket hat", 1.88, 0.87, 1.15);
+    collectible("uv-flashlight", "Trail pack", 1.25, 1.046, 1.4);
   }
 
   private buildDowntown(state: SaveState): void {
@@ -1474,6 +1614,11 @@ export class World {
   private cursorAt(clientX: number, clientY: number): { kind: CursorKind; label: string } {
     const hit = this.pick(clientX, clientY);
     if (hit?.hot) {
+      if (hit.hot.id.startsWith("door:"))
+        return {
+          kind: "walk",
+          label: this.indoor ? (hit.hot.id === "door:deck" ? "Step onto the deck" : "Exit to Bruin Street") : "Enter cottage",
+        };
       if (hit.hot.kind === "npc") return { kind: "talk", label: hit.hot.label };
       if (hit.hot.kind === "pickup") return { kind: "hand", label: hit.hot.label };
       return { kind: "inspect", label: hit.hot.label };
@@ -1489,7 +1634,7 @@ export class World {
     this.ray.setFromCamera(ndc, this.camera);
     this.ray.far = 55;
     const meshes = this.hotspots
-      .filter((h) => h.mesh.visible && (h.x - this.px) ** 2 + (h.z - this.pz) ** 2 < 40 ** 2)
+      .filter((h) => this.available(h) && (h.x - this.px) ** 2 + (h.z - this.pz) ** 2 < 40 ** 2)
       .map((h) => h.mesh);
     const hits = this.ray.intersectObjects(meshes, true);
     if (hits[0]) {
@@ -1497,8 +1642,11 @@ export class World {
       while (node && !node.userData.hot) node = node.parent;
       if (node?.userData.hot) return { hot: node.userData.hot as Hotspot };
     }
-    const ghit = this.ray.intersectObjects(this.groundTargets, false)[0];
-    const point = ghit?.point ?? this.land.pick(this.ray.ray);
+    const ghit = this.ray.intersectObjects(
+      this.groundTargets.filter((t) => t.parent?.visible),
+      false,
+    )[0];
+    const point = ghit?.point ?? (this.indoor ? null : this.land.pick(this.ray.ray));
     if (point) return { point };
     return null;
   }

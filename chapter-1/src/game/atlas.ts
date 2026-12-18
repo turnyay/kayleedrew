@@ -3,6 +3,7 @@ import { canVisit } from "./content";
 import { metres as project, PLACES, type GeoCollection } from "./geo";
 import type { SaveState } from "./state";
 import { Paths, type Point } from "./paths";
+import { CABIN } from "./cottageLayout";
 import "./atlas.css";
 
 type View = Point & { scale: number; width: number; height: number };
@@ -135,6 +136,12 @@ class Terrain {
     };
     fill("beach", "#efda9e");
     fill("building", "#493f36a6");
+    ctx.save();
+    ctx.translate(CABIN.x, CABIN.z);
+    ctx.rotate(-CABIN.yaw);
+    ctx.fillStyle = "#7e362c";
+    ctx.fillRect(-6.2, -4.7, 12.4, 9.4);
+    ctx.restore();
     if (v.scale > 0.65) line("building", "#ffeec6ab", 0.8);
     const road = clamp(v.scale * 6, 1.35, 9);
     line("street", "#36433290", road + 1.6);

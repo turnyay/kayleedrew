@@ -202,6 +202,7 @@ export class Wilds {
         pale,
       );
     }
+    return height;
   }
 
   meadow(count: number, area: number[], height: (x: number, z: number) => number, clear: (x: number, z: number) => boolean) {

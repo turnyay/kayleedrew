@@ -1,4 +1,5 @@
 import { metres, site, type GeoCollection } from "./geo";
+import { porchPath } from "./cottageLayout";
 
 export type Point = { x: number; z: number };
 type Node = Point & { edges: Node[] };
@@ -59,6 +60,11 @@ export class Paths {
   }
 
   route(from: Point, to: Point): Point[] {
+    const porch = porchPath(from.x, from.z);
+    if (porch.length) {
+      const street = porch[porch.length - 1];
+      return [...porch, ...this.route(street, to)];
+    }
     const entry = approaches.find((p) => length(p.anchor, from) < p.radius);
     const exit = approaches.find((p) => length(p.anchor, to) < p.radius);
     const start = this.nearest(entry?.via ?? from),

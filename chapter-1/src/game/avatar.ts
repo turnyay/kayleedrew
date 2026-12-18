@@ -314,9 +314,9 @@ function spectacles(c: Cut, color: string) {
 }
 
 function hairdo(parent: THREE.Group, detail: Cut) {
-  const hair = "#54281e",
-    light = "#874125";
-  head(parent, detail, "kaylee", SKIN, "#40201a");
+  const hair = "#e7ba67",
+    light = "#ffe6a2";
+  head(parent, detail, "kaylee", SKIN, "#a8783a");
   const cap = new Cut(),
     fringe = new Cut();
   crown(cap, hair);
@@ -374,7 +374,7 @@ function hairdo(parent: THREE.Group, detail: Cut) {
     6,
   );
   fringe.loft(
-    "#693020",
+    "#d5a657",
     [
       [1.663, 0.007, 0.006, 0.141, 0.103],
       [1.745, 0.047, 0.033, 0.111, 0.117],
@@ -393,7 +393,7 @@ function hairdo(parent: THREE.Group, detail: Cut) {
     for (const s of SIDES) {
       const offset = s === 1 ? 0.028 : 0;
       plait.loft(
-        s === 1 ? light : i % 2 ? hair : "#6f3422",
+        s === 1 ? light : i % 2 ? hair : "#ca9348",
         [
           [y - 0.092 + offset, width * 0.42, 0.026, x - s * 0.016, z - 0.012],
           [y - 0.033 + offset, width, 0.05 - i * 0.003, x + s * 0.026, z],

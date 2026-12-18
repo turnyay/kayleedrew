@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
-import { COTTAGE_PROPS } from "./cottageLayout";
+import { CABIN, COTTAGE_PROPS, DOORS } from "./cottageLayout";
 
 const oak = "#925631",
   walnut = "#542f24",
@@ -252,6 +252,13 @@ class Dressing {
     this.box(color, x, y, z, w, h, d, rz, 0, true);
   }
 
+  strake(color: string, x: number, y: number, z: number, dx: number, dy: number, dz: number, width: number, height: number) {
+    const delta = new THREE.Vector3(dx, dy, dz);
+    const piece = new THREE.BoxGeometry(width, height, delta.length() + 0.01);
+    piece.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), delta.normalize()));
+    this.add(piece, color, x + dx / 2, y + dy / 2, z + dz / 2, grain);
+  }
+
   round(
     color: string,
     x: number,
@@ -298,6 +305,10 @@ class Dressing {
   finish(group: THREE.Group) {
     const map = artwork();
     const batch = (parts: THREE.BufferGeometry[], material: THREE.Material, shadows: boolean) => {
+      if (!parts.length) {
+        material.dispose();
+        return;
+      }
       const mesh = new THREE.Mesh(mergeGeometries(parts), material);
       mesh.receiveShadow = mesh.castShadow = shadows;
       group.add(mesh);
@@ -351,7 +362,7 @@ function bouquet(d: Dressing, x: number, y: number, z: number, color: string) {
 }
 
 function walls(d: Dressing) {
-  // A cutaway: all ties end at the perimeter, never across the camera's path.
+  // Timber lining and casing on the street side.
   d.timber(walnut, 0, 2.66, -4.44, 12.42, 0.23, 0.32);
   d.timber(honey, 0, 2.51, -4.36, 12.15, 0.07, 0.14);
   d.timber(oak, 0, 0.75, -4.48, 12.2, 0.095, 0.17);
@@ -362,7 +373,7 @@ function walls(d: Dressing) {
     d.bud(iron, x, 2.44, -4.245, 0.035);
   }
   for (const s of sides) {
-    const end = s < 0 ? 3 : -0.5;
+    const end = 4.6;
     const length = end + 4.7,
       z = end - length / 2;
     d.timber(walnut, s * 6.12, 2.66, z, 0.36, 0.23, length);
@@ -384,16 +395,7 @@ function walls(d: Dressing) {
   d.timber(walnut, 0.1, 2.36, -4.34, 2.85, 0.072, 0.09);
   d.timber(oak, 0.1, 1.7, -4.464, 0.047, 1.12, 0.06);
   d.timber(oak, 0.1, 1.88, -4.46, 1.64, 0.045, 0.06);
-  d.timber(walnut, -2.4, 1.556, -4.32, 1.46, 0.099, 0.41);
-  for (const s of sides) d.timber(oak, -2.4 + s * 0.508, 1.414, -4.382, 0.09, 0.206, 0.232);
-  for (let i = 0; i < 3; i++) {
-    const x = -2.95 + i * 0.268,
-      h = 0.283 - i * 0.053;
-    d.round([pine, "#ce6942", flax][i], x, 1.605 + h / 2, -4.285, 0.115, 0.1, h);
-    d.round(honey, x, 1.61 + h, -4.285, 0.122, 0.124, 0.04);
-  }
-  d.round("#9e4a33", -1.975, 1.71, -4.285, 0.151, 0.105, 0.209);
-  bouquet(d, -1.975, 1.81, -4.285, "#a88aca");
+  doorTrim(d, true);
   d.timber(walnut, 2.24, 1.69, -4.46, 1.3, 0.87, 0.12);
   d.box(brass, 2.24, 1.69, -4.393, 1.21, 0.785, 0.03);
   d.print(bay, 2.24, 1.69, -4.373, 1.15, 0.72);
@@ -533,6 +535,237 @@ export function dressCottage(group: THREE.Group, night: boolean): void {
   walls(d);
   hearth(d);
   furnishings(d);
+  // Pair of varnished paddles on the long wall.
+  for (const s of sides) {
+    const z = 1.2 * s;
+    d.box(honey, 5.94, 1.7, z, 0.065, 0.067, 1.95, 0, s * 0.28, true);
+    d.box(madder, 5.94, 1.92, z - s * 0.79, 0.075, 0.204, 0.65, 0, s * 0.28, true);
+    d.box(flax, 5.94, 1.94, z - s * 0.88, 0.081, 0.21, 0.075, 0, s * 0.28);
+    d.bud(oak, 5.94, 1.43, z + s * 0.95, 0.055, 0.094);
+  }
+  // A continuous ceiling, plank seams and exposed rafters.
+  for (let i = 0; i < 32; i++) d.timber(i % 3 ? "#e0bc8c" : "#e8c998", 0, 2.83, -4.65 + i * 0.3, 12.5, 0.17, 0.302);
+  for (const x of [-5.8, -3.3, -0.85, 1.6, 4.05, 5.8]) d.timber(walnut, x, 2.65, 0, 0.17, 0.22, 9.5);
+  for (const x of [-3.1, 3.1]) {
+    d.round(iron, x, 2.58, 0, 0.014, 0.015, 0.36);
+    d.round(pine, x, 2.36, 0, 0.11, 0.26, 0.16);
+    d.round("#ffdd95", x, 2.25, 0, 0.16, 0.09, 0.1, 0, 0, true);
+  }
+  lakeWall(d);
+  // Low window seats and wool cushions leave a clear path to the deck.
+  for (const side of sides) {
+    const x = side * 3.65;
+    d.timber(oak, x, 0.23, 4, 3.45, 0.46, 0.77);
+    d.box("#e0c693", x, 0.51, 4, 3.46, 0.13, 0.79);
+    for (let i = 0; i < 3; i++)
+      d.box([pine, madder, "#c88439"][i], x + side * (0.15 + i * 0.6), 0.78, 4.17, 0.56, 0.51, 0.22, 0.08 - i * 0.1, 0.22);
+    d.timber(walnut, x, 0.18, 3.61, 3.4, 0.07, 0.06);
+  }
+  d.finish(group);
+  for (const x of [-3.1, 3.1]) {
+    const light = new THREE.PointLight(night ? "#ffb15e" : "#ffe5bf", night ? 8 : 5, 8, 1.5);
+    light.position.set(x, 2, 0);
+    group.add(light);
+  }
+}
+
+// The objects on the table, chair and desk are also the inventory hit targets.
+export function cottageItem(id: string) {
+  const group = new THREE.Group();
+  const d = new Dressing(false);
+  if (id === "uv-flashlight") {
+    d.box("#683e81", 0, 0, 0, 0.44, 0.45, 0.27);
+    d.bud("#8156a3", 0, 0.19, 0, 0.218, 0.12);
+    d.box("#a27abe", 0, -0.058, -0.15, 0.35, 0.19, 0.106);
+    d.box("#b695d1", 0, 0.112, -0.143, 0.42, 0.114, 0.075);
+    d.box(honey, 0, -0.206, 0, 0.45, 0.072, 0.285);
+    for (const s of sides) {
+      d.box(oak, s * 0.134, 0.09, -0.19, 0.047, 0.178, 0.027);
+      d.box(brass, s * 0.134, 0.049, -0.209, 0.064, 0.034, 0.023);
+      d.timber(walnut, s * 0.06, 0.29, 0, 0.026, 0.115, 0.033);
+    }
+    d.timber(walnut, 0, 0.35, 0, 0.148, 0.033, 0.033);
+    d.round(iron, -0.25, -0.03, 0, 0.044, 0.045, 0.31);
+    d.round("#c5a1ff", -0.25, 0.133, 0, 0.07, 0.046, 0.068, 0, 0, true);
+  } else if (id === "bucket-hat") {
+    d.round("#dfb676", 0, 0, 0, 0.145, 0.257, 0.1);
+    d.round("#f4cd8b", 0, 0.107, 0, 0.124, 0.16, 0.151);
+    d.round(pine, 0, 0.07, 0, 0.16, 0.17, 0.043);
+  } else if (id === "cottage-key") {
+    for (let j = 0; j < 12; j++) {
+      const t = (j * Math.PI) / 6;
+      d.box(brass, 0.067 * Math.cos(t), 0.065 + 0.067 * Math.sin(t), 0, 0.046, 0.021, 0.026, t + halfPi);
+    }
+    d.box(brass, 0, -0.08, 0, 0.03, 0.17, 0.03);
+    for (const y of [-0.143, -0.096]) d.box(brass, 0.027, y, 0, 0.067, 0.025, 0.03);
+  } else if (id === "glasses") {
+    for (const s of sides) {
+      for (let j = 0; j < 12; j++) {
+        const t = (j * Math.PI) / 6;
+        d.box(walnut, s * 0.082 + 0.07 * Math.cos(t), 0.052 * Math.sin(t), 0, 0.04, 0.013, 0.02, t + halfPi);
+      }
+      d.box(oak, s * 0.15, 0.008, -0.09, 0.012, 0.012, 0.18);
+    }
+    d.box(walnut, 0, 0.008, 0, 0.04, 0.01, 0.02);
+  } else {
+    d.box(madder, 0, 0, 0, 0.44, 0.087, 0.36);
+    d.box(madder, 0, -0.146, 0.18, 0.44, 0.36, 0.065);
+    for (let i = -2; i <= 2; i++) {
+      d.box(walnut, i * 0.088, 0, 0.025, 0.022, 0.09, 0.39);
+      d.box(walnut, i * 0.088, -0.144, 0.18, 0.022, 0.367, 0.075);
+      d.box(walnut, 0, -0.144 + i * 0.078, 0.18, 0.443, 0.023, 0.074);
+      d.box(flax, 0, -0.126 + i * 0.078, 0.18, 0.444, 0.006, 0.076);
+    }
+  }
+  d.finish(group);
+  return group;
+}
+
+function doorTrim(d: Dressing, inside: boolean) {
+  for (const { x, z, side } of Object.values(DOORS)) {
+    const out = inside ? -side : side;
+    const face = z + out * 0.2;
+    for (const s of sides) d.timber(flax, x + s * 0.72, 1.18, face, 0.14, 2.35, 0.17);
+    d.timber(flax, x, 2.34, face, 1.66, 0.15, 0.21);
+    d.timber(walnut, x, 0.06, face, 1.57, 0.08, 0.43);
+    for (const s of sides) {
+      d.timber("#822f2a", x + s * 0.28, 0.63, face, 0.46, 0.86, 0.07);
+      d.timber("#314f53", x + s * 0.27, 1.66, face, 0.48, 0.86, 0.06);
+      d.timber("#b3d3cc", x + s * 0.27, 1.66, face + out * 0.05, 0.41, 0.76, 0.04);
+    }
+    d.timber("#852728", x, 1.65, face + out * 0.09, 1.1, 0.044, 0.042);
+    d.bud(brass, x + 0.52, 1.04, face + out * 0.12, 0.073);
+  }
+}
+
+function lakeWall(d: Dressing) {
+  // Actual openings, with the animated bay and cliffs visible beyond.
+  for (const side of sides) {
+    d.timber(pine, side * 3.5, 0.4, 4.7, 5.6, 0.8, 0.22);
+    d.timber(flax, side * 3.5, 0.86, 4.7, 5.65, 0.11, 0.38);
+    for (const x of [0.79, 2.56, 4.33, 6.1]) {
+      d.timber(flax, side * x, 1.68, 4.7, 0.105, 1.66, 0.16);
+    }
+    d.timber(flax, side * 3.45, 2.13, 4.7, 5.3, 0.052, 0.13);
+  }
+  d.timber(oak, 0, 2.61, 4.7, 12.5, 0.33, 0.3);
+  d.timber(walnut, 0, 2.405, 4.7, 12.5, 0.09, 0.32);
+}
+
+export function cottageExterior(group: THREE.Group, night: boolean) {
+  const d = new Dressing(night);
+  const paint = "#316360",
+    trim = "#fff0ce",
+    roof = "#36454a";
+  // Lapped cedar siding, stone foundation and a deep overhanging metal roof.
+  d.box("#756d60", 0, -0.65, 0, 12.34, 1.4, 9.48);
+  for (let i = 0; i < 16; i++) {
+    const y = 0.12 + i * 0.175;
+    const tint = i % 2 ? paint : "#3a6b66";
+    d.timber(tint, 0, y, -4.7, 12.46, 0.179, 0.23);
+    for (const s of sides) d.timber(tint, s * 6.17, y, 0, 0.19, 0.179, 9.4);
+  }
+  for (let i = 0; i < 13; i++) {
+    const length = 9.56 * (1 - i / 13);
+    d.timber(i % 2 ? paint : "#406c69", 0, 2.86 + i * 0.16, 0, 12.42, 0.17, length);
+  }
+  for (const s of sides) {
+    const slope = s * 0.415;
+    d.box(roof, 0, 3.74, s * 2.65, 13.62, 0.19, 5.94, 0, slope);
+    for (let i = -12; i <= 12; i++) d.box("#516063", i * 0.54, 3.856, s * 2.65, 0.045, 0.057, 5.93, 0, slope);
+    d.timber(trim, 0, 2.59, s * 5.37, 13.76, 0.2, 0.16);
+    for (const end of sides) {
+      d.box(trim, end * 6.79, 3.74, s * 2.65, 0.18, 0.22, 5.98, 0, slope);
+      d.timber(trim, end * 6.18, 1.38, s * 4.7, 0.23, 2.83, 0.28);
+    }
+  }
+  d.timber(roof, 0, 4.95, 0, 13.76, 0.14, 0.21);
+  for (let i = 0; i < 11; i++) d.box(i % 2 ? "#92604d" : "#73483d", 0.4, 3.3 + i * 0.219, -2.6, 0.82, 0.215, 0.82);
+  d.box(iron, 0.4, 5.61, -2.6, 0.99, 0.12, 0.99);
+  d.box(iron, 0.4, 5.8, -2.6, 0.48, 0.3, 0.48);
+  lakeWall(d);
+  d.box("#365958", 0, 1.66, 4.56, 12, 1.55, 0.06);
+  for (const x of [-4.62, 0.36, 3.74]) {
+    d.box(night ? "#edb473" : "#284852", x, 1.52, -4.85, 1.73, 1.42, 0.09);
+    for (const s of sides) {
+      d.timber(trim, x + s * 0.88, 1.52, -4.93, 0.105, 1.58, 0.13);
+      d.timber(trim, x, 1.52 + s * 0.74, -4.93, 1.89, 0.107, 0.15);
+      d.timber("#203f3d", x + s * 1.17, 1.52, -4.86, 0.4, 1.52, 0.08);
+    }
+    d.timber(trim, x, 1.52, -4.95, 0.072, 1.5, 0.1);
+    d.timber(trim, x, 1.52, -4.95, 1.75, 0.068, 0.1);
+    d.timber(walnut, x, 0.68, -5.05, 1.91, 0.2, 0.41);
+    for (let i = -2; i <= 2; i++) bouquet(d, x + i * 0.32, 0.73, -5.09, i % 2 ? madder : "#f6b952");
+  }
+  doorTrim(d, false);
+  for (const x of [-3.6, -1.2]) {
+    d.timber(trim, x, 1.28, -6.02, 0.15, 2.52, 0.15);
+    lantern(d, x, 1.89, -6.15);
+  }
+  for (const s of sides) {
+    d.timber(roof, -2.4 + s * 0.85, 2.99, -5.48, 1.99, 0.15, 2.12, -s * 0.45);
+    d.timber(trim, -2.4 + s * 0.85, 2.96, -6.54, 1.99, 0.15, 0.15, -s * 0.45);
+  }
+  for (let i = 0; i < 6; i++) d.timber(paint, -2.4, 2.63 + i * 0.11, -6.42, 2.88 - i * 0.49, 0.12, 0.12);
+  d.timber(trim, -2.4, 2.53, -6.06, 3.24, 0.19, 0.22);
+  group.name = "Bruin Street cottage";
+  d.finish(group);
+}
+
+export function cottagePorches(group: THREE.Group, night: boolean) {
+  const d = new Dressing(night);
+  for (let i = 0; i < 16; i++) d.timber(i % 2 ? "#b97d4b" : "#c28c58", 0, 0, 4.73 + i * 0.221, 13.12, 0.105, 0.219);
+  for (let i = 0; i < 8; i++) d.timber(i % 2 ? honey : oak, -2.4, 0.055, -4.86 - i * 0.21, 3.44, 0.17, 0.208);
+  for (const x of [-6.45, -3.2, 0, 3.2, 6.45]) {
+    d.timber(walnut, x, -0.91, 8.02, 0.23, 1.88, 0.24);
+  }
+  d.timber(walnut, 0, -0.13, 8.15, 13.18, 0.26, 0.13);
+  // A short landing just above lake level gives the eye a foreground
+  // reference for the distance to the opposite escarpment.
+  const water = -CABIN.y;
+  for (let i = 0; i < 32; i++) d.timber(i % 3 ? "#a48563" : "#917457", -5, water + 0.46, 10 + i * 0.235, 1.72, 0.13, 0.231);
+  for (const s of sides) {
+    d.timber(walnut, -5 + s * 0.65, water + 0.29, 13.65, 0.14, 0.23, 7.57);
+    for (const z of [10.4, 13.6, 17]) {
+      const x = -5 + s * 0.83;
+      d.round("#745034", x, water + 0.08, z, 0.11, 0.13, 2.35);
+      d.round("#b58f66", x, water + 1.27, z, 0.11, 0.11, 0.035);
+      for (let j = 0; j < 3; j++) d.round(flax, x, water + 0.92 + j * 0.047, z, 0.123, 0.123, 0.043);
+    }
+  }
+  // Red cedar canoe tied alongside the landing, curved gunwales and two thwarts.
+  for (let i = -10; i < 10; i++) {
+    const t = i / 10,
+      u = (i + 1) / 10,
+      width = 0.49 * (1 - t * t),
+      z = 14.65 + t * 2.45;
+    const y = water + 0.14 + 0.24 * t ** 4,
+      rise = 0.24 * (u ** 4 - t ** 4);
+    d.timber(oak, -3.38, water + 0.06, z + 0.122, width * 2 + 0.014, 0.13, 0.25);
+    for (const s of sides) {
+      const dx = s * 0.49 * (t * t - u * u);
+      d.strake("#b12c22", -3.38 + s * width, y - 0.1, z, dx, rise, 0.245, 0.065, 0.49);
+      d.strake(flax, -3.38 + s * width, y + 0.15, z, dx, rise, 0.245, 0.079, 0.045);
+    }
+    if (Math.abs(i) === 5 || !i) d.timber(honey, -3.38, y + 0.09, z, width * 2, 0.055, 0.18);
+  }
+  for (const s of sides) {
+    for (const z of [5, 6.5, 8]) d.timber(oak, s * 6.45, 0.45, z, 0.13, 0.93, 0.13);
+    d.timber(honey, s * 6.45, 0.94, 6.5, 0.18, 0.1, 3.2);
+    for (const x of [3.38, 4.95, 6.45]) d.timber(oak, s * x, 0.47, 8, 0.14, 0.98, 0.14);
+    d.timber(honey, s * 4.95, 0.96, 8, 3.31, 0.1, 0.18);
+    // Muskoka chairs facing the water.
+    const x = s * 4.1;
+    for (const k of sides) {
+      d.timber(walnut, x + k * 0.36, 0.24, 6.3, 0.09, 0.47, 0.71);
+      d.timber(madder, x + k * 0.41, 0.64, 6.31, 0.14, 0.075, 0.9);
+      d.timber(madder, x + k * 0.41, 0.38, 6.58, 0.075, 0.51, 0.08);
+    }
+    for (let i = -3; i <= 3; i++) {
+      d.timber(madder, x + i * 0.104, 0.41, 6.3, 0.097, 0.07, 0.72);
+      d.box("#ae3630", x + i * 0.103, 0.85, 5.91, 0.097, 1.07 - 0.022 * i * i, 0.08, 0, -0.24);
+    }
+  }
   d.finish(group);
 }
 

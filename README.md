@@ -40,6 +40,7 @@ npm start
 
 ### How to play
 
+- **Start on Bruin Street.** Walk up to the red door or tap it to enter Kaylee's cottage. The purple trail pack is on the table. The opposite door leads to a deck overlooking Isthmus Bay. The cottage has its own interior; the rest of the outdoor world stays continuous.
 - **Junior Detective** keeps an interactive task checklist and generous hints from Chloe and Sam.
 - **Senior Detective** hides the checklist, tightens puzzle tolerances, and makes the café rush a little meaner.
 - **Desktop:** start at eye level. Walk with `WASD` or arrow keys, hold `Shift` to run, drag to look around, and scroll to zoom. Click to walk, investigate, collect or talk. `V` toggles third person, `E` interacts, `I` opens the kit, `M` the map, `N` the notebook, `P` the phone, and `T` winds the clock.
@@ -48,7 +49,7 @@ npm start
 - The cottage **wardrobe mirror**, the portrait on your kit, and your partner's view all show the outfit you have equipped.
 - Stepping into a sinkhole, walking off the bluff, or forcing the vault brings up a **Second Chance** instead of ending the story.
 
-The cottage yard is data in `chapter-1/src/game/cottageLayout.ts`, so that corner of Isthmus Bay can be restyled later without rewriting the chapter.
+The cottage is fictional. Its front step is mapped near the midpoint of Bruin Street on the water side. `chapter-1/src/game/cottageLayout.ts` defines the orientation, doorways and furniture coordinates.
 
 ## Project layout
 

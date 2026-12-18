@@ -1,5 +1,5 @@
 <!doctype html>
-<meta charset="utf-8">
+<meta charset="utf-8" />
 <title>Lion’s Head walking regression</title>
 <canvas width="320" height="200" hidden></canvas>
 <pre id="result">Checking landmark approaches…</pre>
@@ -9,6 +9,7 @@
   import { Paths } from "../src/game/paths";
   import { freshState } from "../src/game/state";
   import { World } from "../src/game/world";
+  import { CABIN, cabinWorld, cabinLocal, inRoom } from "../src/game/cottageLayout";
 
   // Dev-only browser check. Run the same movement substeps as the game without
   // rendering thousands of frames, or changing saves or multiplayer rooms.
@@ -17,7 +18,7 @@
   const paths = new Paths(land.geo);
   const world = new World(document.querySelector("canvas"), land);
   world.enter("downtown", "main", freshState("Kaylee", "junior"));
-  const landmarks = Object.keys(PLACES).filter(key => key !== "alcove");
+  const landmarks = Object.keys(PLACES).filter((key) => key !== "alcove");
   const failures = [];
   let runs = 0;
   for (const from of landmarks) {
@@ -42,6 +43,60 @@
     }
     await new Promise(requestAnimationFrame);
   }
-  result.textContent = `${runs - failures.length}/${runs} walks passed\n${failures.join("\n")}`;
+  const passed = runs - failures.length;
+  function check(ok, description) {
+    if (!ok) failures.push(description);
+  }
+  function forward() {
+    world.key(true, "KeyW");
+    for (let i = 0; i < 160 && world.keys.size; i++) world.integrate(0.02, true);
+    world.halt();
+  }
+  world.arrive("cottage");
+  check(!world.inside && paths.streetAt(world.location) === "Bruin Street", "Street entrance location");
+  forward();
+  check(world.inside && world.room.visible && !world.exterior.visible, "Walk through front door");
+  const wall = cabinWorld(3, 4.6);
+  check(!world.free(wall.x, wall.z), "Room walls must block walking");
+  const saved = world.pose();
+  world.arrive("main");
+  world.place(saved.x, saved.z, saved.yaw, true);
+  check(world.inside, "Restore indoor location");
+  const deck = cabinWorld(0, 2.8);
+  world.place(deck.x, deck.z, CABIN.yaw, true);
+  forward();
+  check(!world.inside && cabinLocal(world.location.x, world.location.z).z > 5, "Walk onto deck");
+  for (const start of [world.location, saved]) {
+    world.place(start.x, start.z, 0);
+    const goal = site("main");
+    world.follow(paths.route(start, goal));
+    for (let i = 0; i < 20000 && world.following; i++) world.integrate(0.02, true);
+    check(Math.hypot(world.location.x - goal.x, world.location.z - goal.z) < 3, "Walk to town from " + JSON.stringify(start));
+  }
+  // Check every trunk in the overlapping part of two adjacent terrain cells.
+  function trees(x, z) {
+    land.update(x, z, { value: 0 }, true);
+    const positions = new Map();
+    for (const mesh of [...land.conifers.map((m) => m.parts[0]), ...land.wood.children]) {
+      const a = mesh.instanceMatrix.array;
+      for (let i = 0; i < mesh.count * 16; i += 16) {
+        const x = a[i + 12],
+          z = a[i + 14];
+        check(!land.onRoad(x, z) && !inRoom(x, z), `Tree on pavement or inside cottage: ${x},${z}`);
+        if (mesh !== land.wood.children[0]) positions.set(`${x},${z}`, a[i + 5]);
+      }
+    }
+    return positions;
+  }
+  const first = trees(-97, -280),
+    second = trees(-95, -280);
+  let shared = 0;
+  for (const [p, size] of first)
+    if (second.has(p)) {
+      check(size === second.get(p), `Tree changed height at ${p}`);
+      shared++;
+    }
+  check(shared > 0, "No overlapping trees sampled");
+  result.textContent = `${passed}/${runs} walks passed · ${shared} overlapping trees\n${failures.join("\n")}`;
   result.dataset.status = failures.length ? "failed" : "passed";
 </script>

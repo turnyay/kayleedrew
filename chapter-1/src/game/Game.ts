@@ -179,7 +179,10 @@ export class Game {
     this.paintMarkers();
     const { x, z, heading, elevation } = this.world.location;
     atlas.update(x, z, heading, elevation, this.phase === "play", this.geo, () => this.openMap());
-    if (this.phase === "play") this.ui.setNavigation(this.world.following, atlas.street || ZONE_LABEL[this.world.zone]);
+    if (this.phase === "play") {
+      const location = this.world.inside ? ZONE_LABEL.cottage : atlas.street || ZONE_LABEL[this.world.zone];
+      this.ui.setNavigation(this.world.following, location);
+    }
     requestAnimationFrame((next) => this.frame(next));
   }
 
@@ -204,14 +207,19 @@ export class Game {
     this.state.subscribe(() => this.refresh());
     this.world.setOutfit(data.outfit);
     this.world.enter(data.zone, data.spawn || "default", data);
-    if (data.coordinates === "survey") this.world.place(data.x, data.z, data.yaw, true);
+    // Saves from the old cutaway should arrive at the new front step.
+    const oldCottage = data.zone === "cottage" && Math.hypot(data.x - 314, data.z - 32) < 14;
+    if (data.coordinates === "survey" && !oldCottage) this.world.place(data.x, data.z, data.yaw, true);
     Object.assign(data, this.world.pose(), { coordinates: "survey" });
     this.world.setUv(data.uvOn);
     this.audio.setScene(data.zone, data.time);
     this.state.markSafe();
     this.ui.clearModal();
     this.refresh();
-    this.ui.say(this.roomCode ? `Room ${this.roomCode}. ${ZONE_LABEL[data.zone]}.` : ZONE_LABEL[data.zone]);
+    const greeting = data.zone === "cottage" && !this.world.inside
+      ? "Bruin Street · Walk up to the red door or tap it to enter."
+      : ZONE_LABEL[data.zone];
+    this.ui.say(this.roomCode ? `Room ${this.roomCode}. ${greeting}` : greeting);
   }
 
   private async createRoom(name: string, mode: Difficulty): Promise<void> {
@@ -418,7 +426,7 @@ export class Game {
 
   private toggleUv(): void {
     if (!this.state.has("uv-flashlight")) {
-      this.ui.say("The violet lamp is still on the cottage hooks.");
+      this.ui.say("The violet lamp is in the purple pack on the cottage table.");
       return;
     }
     this.state.data.uvOn = !this.state.data.uvOn;
@@ -437,7 +445,7 @@ export class Game {
 
   private tryTravel(zone: ZoneId, spawn: string): void {
     if (!canVisit(zone, this.state.data)) {
-      this.ui.say(zone === "lookout" ? "The torn chart is what makes the cliff path make sense." : "The trail pack is still on the cottage hooks.");
+      this.ui.say(zone === "lookout" ? "The torn chart is what makes the cliff path make sense." : "The trail pack is still on the cottage table.");
       return;
     }
     if (!this.state.data.visited.includes(zone)) this.state.data.visited.push(zone);
@@ -459,6 +467,14 @@ export class Game {
   }
 
   private interact(id: string): void {
+    if (id === "door:street" || id === "door:deck") {
+      this.world.crossDoor(id === "door:street" ? "street" : "deck");
+      Object.assign(this.state.data, this.world.pose());
+      this.state.markSafe();
+      this.state.touch();
+      this.ui.setTip("");
+      return;
+    }
     if ((id === "pickup:brass-compass" || id === "pickup:torn-chart") && !canVisit("trail", this.state.data)) {
       this.ui.say("I need the trail pack from the cottage first.");
       return;

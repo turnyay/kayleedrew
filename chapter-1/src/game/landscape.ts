@@ -2,6 +2,7 @@ import * as T from "three";
 import { loadGeo, metres, site, type GeoCollection, type Site } from "./geo";
 import { Wilds, rng } from "./wilds";
 import { buildVillage } from "./village";
+import { CABIN, cabinLocal } from "./cottageLayout";
 
 export const LAKE = 176.15;
 export const LIMITS = { minX: -1460, maxX: 3460, minZ: -2960, maxZ: 960 };
@@ -12,7 +13,7 @@ function pad(key: Site, y: number, radius: number, yaw = 0) {
   return { ...site(key), key, y, radius, yaw };
 }
 export const PADS = {
-  cottage: pad("cottage", 3, 8, 1.03),
+  cottage: CABIN,
   cafe: pad("cafe", 11.1, 5, 1.868),
   marina: pad("marina", 1.8, 13, Math.PI),
   beach: pad("beach", 1, 6),
@@ -135,6 +136,9 @@ export class Landscape {
   private readonly wood = new T.Group();
   private readonly detail = new T.Group();
   private readonly trees = treeline();
+  private readonly conifers: { parts: T.InstancedMesh[]; height: number }[] = [];
+  // A bit per map cell keeps the tree exclusion mask small on phones.
+  private readonly verges = new Uint8Array((4000 * 3200) / 8);
   readonly stone: T.Texture;
   private centreX = Infinity;
   private centreZ = Infinity;
@@ -160,6 +164,28 @@ export class Landscape {
     this.group.add(this.wood, this.detail);
     this.insideBuilding = buildVillage(this.group, geo, (x, z) => this.ground(x, z));
     for (const { properties, geometry } of geo.features) {
+      if (properties.kind === "street" && geometry.type === "LineString") {
+        // Reserve pavement plus enough space for roots and the widest branches.
+        const radius = properties.name === "Main Street" ? 11 : properties.class === "service" ? 7 : 9;
+        const path = geometry.coordinates.map(([lon, lat]) => metres(lon, lat));
+        for (let k = 1; k < path.length; k++) {
+          const a = path[k - 1],
+            b = path[k];
+          const n = Math.max(1, Math.ceil(Math.hypot(a.x - b.x, a.z - b.z)));
+          const r = Math.ceil(radius * 0.8);
+          for (let j = 0; j <= n; j++) {
+            const u = Math.floor((a.x + ((b.x - a.x) * j) / n + 1500) * 0.8);
+            const v = Math.floor((a.z + ((b.z - a.z) * j) / n + 3000) * 0.8);
+            for (let row = Math.max(0, v - r); row <= Math.min(3199, v + r); row++) {
+              const span = Math.ceil(Math.sqrt(r * r - (row - v) ** 2));
+              for (let col = Math.max(0, u - span); col <= Math.min(3999, u + span); col++) {
+                const cell = row * 4000 + col;
+                this.verges[cell >> 3] |= 1 << (cell & 7);
+              }
+            }
+          }
+        }
+      }
       if (properties.kind !== "pier" || geometry.type !== "LineString") continue;
       const line = geometry.coordinates.map(([lon, lat]) => metres(lon, lat));
       for (let i = 1; i < line.length; i++) {
@@ -189,6 +215,11 @@ export class Landscape {
       const d = Math.hypot(x - pad.x, z - pad.z);
       if (d > pad.radius + 6) continue;
       let blend = T.MathUtils.smoothstep(d, pad.radius, pad.radius + 6);
+      if (pad.key === "cottage") {
+        // Preserve the narrow strip of shoreline beyond the raised deck.
+        const local = cabinLocal(x, z);
+        blend = T.MathUtils.smoothstep(Math.max(Math.abs(local.x) - 6.7, Math.abs(local.z) - 5.6), 0, 3);
+      }
       // Keep a real drop immediately in front of the limestone shelf.
       if (pad.key === "lookout") {
         const inward = (x - pad.x) * Math.sin(pad.yaw) + (z - pad.z) * Math.cos(pad.yaw);
@@ -210,6 +241,10 @@ export class Landscape {
   }
 
   foot(x: number, z: number) {
+    if (Math.abs(x - CABIN.x) < 12 && Math.abs(z - CABIN.z) < 12) {
+      const p = cabinLocal(x, z);
+      if (Math.abs(p.x) < 6.7 && p.z >= -6.3 && p.z <= 8.2) return CABIN.y + 0.06;
+    }
     const y = this.ground(x, z);
     if (y >= 0.6 || x < -110 || x > 185 || z < -115 || z > 50) return y;
     for (const p of this.piers) {
@@ -231,6 +266,19 @@ export class Landscape {
     return pads.some((p) => (x - p.x) ** 2 + (z - p.z) ** 2 < (p.radius + 1) ** 2);
   }
 
+  private treeClearance(x: number, z: number) {
+    return (
+      this.clear(x, z) ||
+      this.onRoad(x, z) ||
+      (x > -105 && x < 195 && z > -160 && z < 55) ||
+      Math.hypot(x - CABIN.x, z - CABIN.z) < 18
+    );
+  }
+
+  onRoad(x: number, z: number) {
+    const cell = Math.floor((z + 3000) * 0.8) * 4000 + Math.floor((x + 1500) * 0.8);
+    return !!(this.verges[cell >> 3] & (1 << (cell & 7)));
+  }
   /** Nested square rings, constant triangle budget independent of survey size.
    * Snap centres to the coarser grid. Match odd edge heights to the next
    * level's linear edge so even vertical cliffs have no cracks. */
@@ -280,7 +328,7 @@ export class Landscape {
         mesh.geometry.dispose();
         mesh.geometry = this.ring(cx, cz, 2 << i);
       });
-      this.forest(cx, cz);
+      this.forest(cx, cz, time);
     }
     const tx = Math.round(x / 20) * 20,
       tz = Math.round(z / 20) * 20;
@@ -301,10 +349,9 @@ export class Landscape {
         const a = i + r() * 3.8,
           b = j + r() * 3.8,
           h = this.canopy(a, b);
-        if (h < 3 || this.clear(a, b) || (a > -105 && a < 195 && b > -160 && b < 55)) continue;
+        if (h < 3 || this.treeClearance(a, b)) continue;
         const y = this.ground(a, b);
         if (y < 0.35 || Math.abs(y - this.ground(a + 1, b)) > 1.8) continue;
-        if (r() < 0.79) wild.tree(a, y, b, Math.min(2, 0.82 + h * 0.056), h < 7);
         if (r() < 0.29) wild.rock(a + 0.25, y - 0.28, b, 0.5 + r(), 0.45 + r() * 0.8, 0.35 + r(), true);
       }
     wild.meadow(
@@ -316,37 +363,66 @@ export class Landscape {
     wild.finish(this.detail, time);
   }
 
-  private forest(cx: number, cz: number) {
+  private forest(cx: number, cz: number, time: { value: number }) {
+    // Reuse full-size models instead of re-rolling nearby tree geometry
+    // whenever the moving grass patch changes cells.
+    if (!this.conifers.length)
+      for (const cedar of [false, true]) {
+        const model = new T.Group(),
+          wild = new Wilds(this.stone);
+        const height = wild.tree(0, 0, 0, 1, cedar);
+        wild.finish(model, time);
+        const parts = (model.children as T.Mesh[]).map((part) => {
+          const batch = new T.InstancedMesh(part.geometry, part.material, 1200);
+          batch.castShadow = batch.receiveShadow = true;
+          this.group.add(batch);
+          return batch;
+        });
+        this.conifers.push({ parts, height });
+      }
+    for (const { parts } of this.conifers) for (const part of parts) part.count = 0;
     const old = this.wood.children[0] as T.InstancedMesh | undefined;
     old?.dispose();
     this.wood.clear();
-    const mesh = new T.InstancedMesh(this.trees.geometry, this.trees.material, 34000);
+    const mesh = new T.InstancedMesh(this.trees.geometry, this.trees.material, 52000);
     const dummy = new T.Object3D(),
       color = new T.Color();
     let k = 0;
-    // Sample surface minus ground for height and placement. More distant
-    // instances stand for whole clumps of canopy.
+    // Thin a single six-metre grid in the distance. A surviving tree keeps
+    // the same position, species and height at every level of detail.
     for (const [near, far, step] of [
-      [0, 160, 5],
-      [160, 480, 10],
-      [480, 1200, 22],
-      [1200, 3000, 50],
+      [0, 180, 6],
+      [180, 480, 12],
+      [480, 1200, 18],
+      [1200, 3000, 36],
     ]) {
       for (let i = Math.floor((cx - far) / step) * step; i < cx + far; i += step) {
         for (let j = Math.floor((cz - far) / step) * step; j < cz + far; j += step) {
           const d = Math.max(Math.abs(i - cx), Math.abs(j - cz));
-          if (d < near || k >= mesh.instanceMatrix.count) continue;
+          if (d < near || d >= far || k >= mesh.instanceMatrix.count) continue;
           const r = rng(Math.abs((i * 7263611) ^ (j * 9135353)) + 1);
-          const x = i + r() * step,
-            z = j + r() * step,
+          const x = i + r() * 6,
+            z = j + r() * 6,
             h = this.canopy(x, z);
-          if (h < 3.5 || this.clear(x, z) || (x > -105 && x < 195 && z > -160 && z < 55)) continue;
+          if (h < 3.5 || this.treeClearance(x, z)) continue;
           const y = this.ground(x, z);
           if (y < 0.3 || Math.abs(this.ground(x + 2, z) - y) > 4) continue;
-          const s = Math.min(20, h) * (0.77 + r() * 0.4);
-          dummy.position.set(x, y - 1 - step * 0.14, z);
-          const broadleaf = r() > 0.54;
-          dummy.scale.set(s * (broadleaf ? 0.69 : 0.38) + step * 0.73, s + step * 0.27, broadleaf ? 2 : 1);
+          const cedar = h < 7;
+          const model = this.conifers[cedar ? 1 : 0];
+          const scale = Math.min(2.2, (h * (0.82 + r() * 0.28)) / model.height);
+          const height = scale * model.height;
+          if (d < 96) {
+            dummy.position.set(x, y, z);
+            dummy.rotation.y = r() * Math.PI * 2;
+            dummy.scale.setScalar(scale);
+            dummy.updateMatrix();
+            for (const part of model.parts) part.setMatrixAt(part.count++, dummy.matrix);
+            continue;
+          }
+          dummy.rotation.y = 0;
+          dummy.position.set(x, y - 0.65, z);
+          const broadleaf = cedar;
+          dummy.scale.set(scale * (cedar ? 3.8 : 4.65), height + 0.65, broadleaf ? 2 : 1);
           dummy.updateMatrix();
           mesh.setMatrixAt(k, dummy.matrix);
           color.set(broadleaf ? "#86a257" : "#48745b").multiplyScalar(0.61 + r() * 0.76);
@@ -355,6 +431,11 @@ export class Landscape {
       }
     }
     mesh.count = k;
+    for (const { parts } of this.conifers)
+      for (const part of parts) {
+        part.instanceMatrix.needsUpdate = true;
+        part.computeBoundingSphere();
+      }
     this.wood.add(mesh);
   }
 
@@ -425,9 +506,8 @@ function treeline() {
         vec2 d = cameraPosition.xz-root.xz;
         distanceToEye=length(d);
         vec2 right=vec2(d.y,-d.x)/max(.001,distanceToEye);
-        float scale=smoothstep(15.,27.,distanceToEye);
-        root.xz+=right*position.x*instanceMatrix[0].x*scale;
-        root.y+=uv.y*instanceMatrix[1].y*scale;
+        root.xz+=right*position.x*instanceMatrix[0].x;
+        root.y+=uv.y*instanceMatrix[1].y;
         coord=vec2((uv.x*.97+.015+instanceMatrix[2].z-1.)*.5,uv.y);
         tint=instanceColor;
         gl_Position=projectionMatrix*viewMatrix*vec4(root,1.);

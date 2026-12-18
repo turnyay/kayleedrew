@@ -31,7 +31,7 @@ Lion's Head, Ontario (`44.985°N, 81.253°W`). Bruce Peninsula, Isthmus Bay, Nia
 ### Lion's Head, in stylized 3D
 
 - [x] Interactive map / fast-travel panel of the real town layout
-- [x] One continuous world with district names instead of scene transitions
+- [x] One continuous outdoor world, with a separate enclosed cottage interior
 - [x] Eye-level walking, forward-step control and optional third-person camera
 - [x] Real streets, piers and trails on a persistent minimap and zoomable atlas with elevation, current coordinates and Google Maps link
 - [x] Route selection and guided walking separate from optional fast travel
@@ -40,8 +40,10 @@ Lion's Head, Ontario (`44.985°N, 81.253°W`). Bruce Peninsula, Isthmus Bay, Nia
 - [x] Generate buildings and collision from 545 footprints, including 82 estimated roofs
 - [ ] Validate remaining gaps and individual façades against licensed local reference data
 - [x] Procedural textures, warm light, turquoise Georgian Bay water, pines and cedars, skybox
+- [x] Fixed-size trees anchored to survey cells, with road and cottage clearance
+- [x] Blonde hair and braid for Kaylee, including the portrait, mirror and co-op model
 - [x] Photographic pass: real shadows without a dark disk, fresnel bay water, white pine and cliff cedar, stratified limestone, Golden Afternoon and a readable Starlight Night
-- [x] **Kaylee's Cottage** — bay window, wardrobe mirror, corkboard, vintage alarm clock, trail gear, customizable cottage layout
+- [x] **Kaylee's Cottage** — Bruin Street entrance, four walls, beamed ceiling, lake windows, waterfront deck, wardrobe mirror, corkboard, vintage alarm clock and trail gear
 - [x] **Downtown Lion's Head** — Main Street storefronts, wooden signs, benches, café
 - [x] **Marina, harbour, and lighthouse** — boardwalk, boats, white-and-red lighthouse with a rotating night beam, Beach Park
 - [x] **Bruce Trail and Williams Cave** — blue and white blazes, limestone, sinkholes, the compass and torn chart

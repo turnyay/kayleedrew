@@ -97,17 +97,19 @@ void main(){
   float shoal = fbm(p*.044);
   float swell = sin(p.x*.65+p.y*.34+t)+sin(p.y*1.15-t*.89);
   // Anisotropic ripples preserve the long streaks of reflected sunlight.
-  vec2 wave = p*vec2(.75,2.9) + swell*.24;
+  vec2 wave = mat2(.86,.51,-.51,.86)*p*vec2(1.35,4.3) + swell*.34;
   float a = noise(wave+vec2(.18,t*.48));
   float b = noise(wave*2.1+vec2(t*.35,-t*.74));
   float c = noise(wave*.36+vec2(.12,t*.28));
   float chop = a*.35 + b*.24 + c*.41;
   vec3 deep = mix(vec3(.019,.071,.133),vec3(.029,.254,.445),uDay);
-  vec3 shallows = mix(vec3(.037,.226,.274),vec3(.133,.742,.717),uDay);
+  vec3 shallows = mix(vec3(.037,.226,.274),vec3(.11,.615,.606),uDay);
   vec2 uv = (p+vec2(1500.,3000.))/vec2(5000.,4000.);
   float coast = texture2D(uShore,vec2(uv.x,1.-uv.y)).r*255.;
-  float nearShore = 1.-smoothstep(0.,83.,coast);
-  vec3 col = mix(deep, shallows,clamp(.87*nearShore+shoal*.75-.2,0.,1.));
+  float nearShore = 1.-smoothstep(0.,56.,coast);
+  vec3 col = mix(deep, shallows,clamp(.85*nearShore+shoal*.56-.18,0.,1.));
+  float stones=fbm(p*.75+vec2(a,b)*.42);
+  col += nearShore*uDay*(stones-.5)*vec3(.22,.26,.19);
   col += vec3(.1,.25,.29)*(chop-.45+swell*.046);
   float haze = smoothstep(150.,3300.,distanceToEye);
   col += (1.-smoothstep(.2,3.+swell*.8,coast))*vec3(.28,.33,.32)*(.32+uDay*.68);
@@ -116,7 +118,7 @@ void main(){
   float sparkle = exp(-abs(dir.y+sun.y)*3.)*exp(-pow(abs(dot(dir.xz,vec2(sun.z,-sun.x)))*6.,1.35));
   float glint = smoothstep(.52,.755,chop+abs(swell)*.045);
   vec3 reflection = mix(vec3(.46,.72,1.),vec3(1.,.793,.48),uDay);
-  col += reflection * sparkle * (.26+1.95*glint);
+  col += reflection * sparkle * (.18+1.38*glint);
   col += smoothstep(.78,.89,chop)*.52;
   col = mix(col,sky,smoothstep(2300.,5550.,distanceToEye));
   gl_FragColor=vec4(col,1.);

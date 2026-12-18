@@ -115,7 +115,7 @@ const stars = padBearing(BEARINGS.stars);
 
 export function tasks(state: SaveState): { id: string; text: string; done: boolean }[] {
   return [
-    { id: "gear", text: "Take the trail pack from the cottage hooks.", done: state.items.includes("uv-flashlight") },
+    { id: "gear", text: "Take the purple trail pack from the cottage table.", done: state.items.includes("uv-flashlight") },
     {
       id: "cave",
       text: "Follow the Bruce Trail to Williams Cave and recover the compass and chart.",
@@ -160,9 +160,9 @@ export function phoneHint(who: "chloe" | "sam", state: SaveState, tier: number):
   }
   const hints: Record<string, [string, string, string]> = {
     gear: [
-      "Chloe: You are still in your socks, detective. The door has hooks.",
-      "Chloe: Trail pack, cottage wall, lake side of the room.",
-      "Chloe: Pick up the UV flashlight on the hooks.",
+      "Chloe: Start at the red door on Bruin Street, detective.",
+      "Chloe: Look at the table by the windows facing the water.",
+      "Chloe: Pick up the purple trail pack. Your UV flashlight is in the side pocket.",
     ],
     cave: [
       "Chloe: White blazes, uphill, and don't step in the dark circles.",
