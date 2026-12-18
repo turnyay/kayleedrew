@@ -1,0 +1,169 @@
+{
+  "type": "FeatureCollection",
+  "name": "Lion's Head, Ontario",
+  "origin": { "lat": 44.985, "lon": -81.253 },
+  "note": "Marina (44.990708, -81.249501), harbour lighthouse (44.990551, -81.248224), and Lion's Head Lookout (44.98949, -81.24337) use published coordinates. Streets, shoreline, and the Bruce Trail are simplified centerlines anchored to those landmarks. Williams Cave, Bannister Hill, and Kaylee's cottage are placed on the real escarpment and bay-shore corridor so the chapter can load with no API key.",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": { "kind": "water", "name": "Isthmus Bay" },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[
+          [-81.268, 44.980],
+          [-81.247, 44.979],
+          [-81.2455, 44.9865],
+          [-81.2472, 44.9918],
+          [-81.252, 44.9955],
+          [-81.266, 44.994],
+          [-81.271, 44.986],
+          [-81.268, 44.980]
+        ]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": { "kind": "water", "name": "Georgian Bay" },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[
+          [-81.2415, 44.980],
+          [-81.205, 44.978],
+          [-81.198, 45.02],
+          [-81.228, 45.028],
+          [-81.241, 44.998],
+          [-81.2422, 44.990],
+          [-81.2415, 44.980]
+        ]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": { "kind": "cliff", "name": "Niagara Escarpment" },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [-81.2472, 44.9842],
+          [-81.2452, 44.9874],
+          [-81.24337, 44.98949],
+          [-81.2416, 44.994],
+          [-81.2395, 45.002]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": { "kind": "trail", "name": "Bruce Trail" },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [-81.2542, 44.9842],
+          [-81.2516, 44.9864],
+          [-81.2484, 44.9872],
+          [-81.2467, 44.9877],
+          [-81.2459, 44.98815],
+          [-81.24337, 44.98949],
+          [-81.2412, 44.9948]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": { "kind": "street", "name": "Main Street" },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [[-81.2552, 44.98615], [-81.2486, 44.98685]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": { "kind": "street", "name": "Moore Street" },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [[-81.2514, 44.9865], [-81.2468, 44.9879], [-81.24337, 44.98949]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": { "kind": "street", "name": "Bruin Street" },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [[-81.2516, 44.9886], [-81.249501, 44.990708]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": { "kind": "street", "name": "Helen Street" },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [[-81.2534, 44.9851], [-81.2529, 44.9876]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": { "kind": "street", "name": "Scott Street" },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [[-81.2508, 44.9853], [-81.2502, 44.9878]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": { "kind": "street", "name": "McCurdy Drive" },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [[-81.2474, 44.9881], [-81.242089, 44.989821]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": { "kind": "place", "id": "cottage", "zone": "cottage", "name": "Kaylee's Cottage" },
+      "geometry": { "type": "Point", "coordinates": [-81.2558, 44.98355] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "kind": "place", "id": "main", "zone": "downtown", "name": "Main Street" },
+      "geometry": { "type": "Point", "coordinates": [-81.2516, 44.98645] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "kind": "place", "id": "cafe", "zone": "downtown", "name": "Café & Bakery" },
+      "geometry": { "type": "Point", "coordinates": [-81.25115, 44.9866] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "kind": "place", "id": "beach", "zone": "marina", "name": "Beach Park" },
+      "geometry": { "type": "Point", "coordinates": [-81.2517, 44.98835] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "kind": "place", "id": "marina", "zone": "marina", "name": "Marina" },
+      "geometry": { "type": "Point", "coordinates": [-81.249501, 44.990708] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "kind": "place", "id": "lighthouse", "zone": "marina", "name": "Harbour Lighthouse" },
+      "geometry": { "type": "Point", "coordinates": [-81.248224, 44.990551] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "kind": "place", "id": "bannister", "zone": "trail", "name": "Bannister Hill" },
+      "geometry": { "type": "Point", "coordinates": [-81.2467, 44.9877] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "kind": "place", "id": "cave", "zone": "trail", "name": "Williams Cave" },
+      "geometry": { "type": "Point", "coordinates": [-81.2459, 44.98815] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "kind": "place", "id": "lookout", "zone": "lookout", "name": "Lion's Head Lookout" },
+      "geometry": { "type": "Point", "coordinates": [-81.24337, 44.98949] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "kind": "place", "id": "alcove", "zone": "lookout", "name": "Cliff Alcove" },
+      "geometry": { "type": "Point", "coordinates": [-81.2427, 44.99035] }
+    }
+  ]
+}

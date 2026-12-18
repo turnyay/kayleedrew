@@ -12,64 +12,64 @@ Lion's Head, Ontario (`44.985°N, 81.253°W`). Bruce Peninsula, Isthmus Bay, Nia
 
 ### Foundation
 
-- [ ] Vite + TypeScript + Three.js client in `chapter-1/`
-- [ ] WebSocket co-op server in `chapter-1/server/`
-- [ ] One `npm run dev` command that serves the game and the room server
-- [ ] Solo play when no partner is connected
-- [ ] `npm run build` typechecks and bundles with no errors
-- [ ] Static Lion's Head GeoJSON (streets, shoreline, harbour, Bruce Trail) with no API keys
+- [x] Vite + TypeScript + Three.js client in `chapter-1/`
+- [x] WebSocket co-op server in `chapter-1/server/`
+- [x] One `npm run dev` command that serves the game and the room server
+- [x] Solo play when no partner is connected
+- [x] `npm run build` typechecks and bundles with no errors
+- [x] Static Lion's Head GeoJSON (streets, shoreline, harbour, Bruce Trail) with no API keys
 
 ### Playable on every device
 
-- [ ] Responsive layout for desktop and mobile/tablet
-- [ ] Desktop hover cursors: magnifying glass, hand, speech bubble, walking arrows
-- [ ] Desktop click, drag-to-look, scroll zoom, and keyboard shortcuts
-- [ ] Touch tap-to-inspect, move, and pick up
-- [ ] Touch drag-to-look and pinch or button zoom
-- [ ] Compact collapsible HUD and inventory drawers on small screens
+- [x] Responsive layout for desktop and mobile/tablet
+- [x] Desktop hover cursors: magnifying glass, hand, speech bubble, walking arrows
+- [x] Desktop click, drag-to-look, scroll zoom, and keyboard shortcuts
+- [x] Touch tap-to-inspect, move, and pick up
+- [x] Touch drag-to-look and pinch or button zoom
+- [x] Compact collapsible HUD and inventory drawers on small screens
 
 ### Lion's Head, in stylized 3D
 
-- [ ] Interactive map / fast-travel panel of the real town layout
-- [ ] Smooth walking inside each zone and paths between vantage points
-- [ ] Procedural textures, warm light, turquoise Georgian Bay water, pines and cedars, skybox
-- [ ] **Kaylee's Cottage** — bay window, wardrobe mirror, corkboard, vintage alarm clock, trail gear, customizable cottage layout
-- [ ] **Downtown Lion's Head** — Main Street storefronts, wooden signs, benches, café
-- [ ] **Marina, harbour, and lighthouse** — boardwalk, boats, white-and-red lighthouse with a rotating night beam, Beach Park
-- [ ] **Bruce Trail and Williams Cave** — blue and white blazes, limestone, sinkholes, the compass and torn chart
-- [ ] **Lion's Head Lookout** — 200-ft cliffs, cliff cedars, Cape Dundas and Cabot Head, the alcove vault
+- [x] Interactive map / fast-travel panel of the real town layout
+- [x] Smooth walking inside each zone and paths between vantage points
+- [x] Procedural textures, warm light, turquoise Georgian Bay water, pines and cedars, skybox
+- [x] **Kaylee's Cottage** — bay window, wardrobe mirror, corkboard, vintage alarm clock, trail gear, customizable cottage layout
+- [x] **Downtown Lion's Head** — Main Street storefronts, wooden signs, benches, café
+- [x] **Marina, harbour, and lighthouse** — boardwalk, boats, white-and-red lighthouse with a rotating night beam, Beach Park
+- [x] **Bruce Trail and Williams Cave** — blue and white blazes, limestone, sinkholes, the compass and torn chart
+- [x] **Lion's Head Lookout** — 200-ft cliffs, cliff cedars, Cape Dundas and Cabot Head, the alcove vault
 
 ### Mystery, puzzles, and systems
 
-- [ ] Title screen with Junior Detective and Senior Detective
-- [ ] Solo play, Create Room (4-letter code), and Join Room
-- [ ] Story loop from the cottage to the cave, the town, the night sky, and the alcove
-- [ ] Captain Hugh MacLeod — wreck logs and harbour bearing
-- [ ] Nora Bellamy — crest photo and the Butter Tart & Coffee Rush
-- [ ] Owen Redpath — blaze reading and the sinkhole warning
-- [ ] Dr. Priya Nair — Starlight Night only, lighthouse beam and star alignment
-- [ ] Compass Bearing Dial puzzle
-- [ ] Vintage Postcard Cipher puzzle
-- [ ] Butter Tart & Coffee Rush mini-game, with a postcard and an outfit reward
-- [ ] Bruce Trail Blaze Sequence puzzle
-- [ ] Lighthouse-Lens & Starlight Vault Lock
-- [ ] Hidden cache and customizable Christmas reveal card
-- [ ] Inventory tray with Clues & Tools and Wardrobe & Cosmetics tabs
-- [ ] Clues: compass, torn chart, postcard, blaze guide, UV flashlight, prism lens, harbour log, cottage key
-- [ ] Wearables found in the world or earned in town, shown on the 3D avatar
-- [ ] Wardrobe mirror, HUD portrait, and co-op partner all show the equipped outfit
-- [ ] Detective phone — Chloe and Sam, hints that follow your progress and difficulty
-- [ ] Detective notebook — clues, interviews, bearings, and the Junior task checklist
-- [ ] Golden Afternoon / Starlight Night via the cottage alarm clock
-- [ ] Night changes the light, the lighthouse beam, the stars, who is outside, and which clues exist
-- [ ] Second Chance after a sinkhole, the cliff edge, or the vault trap
+- [x] Title screen with Junior Detective and Senior Detective
+- [x] Solo play, Create Room (4-letter code), and Join Room
+- [x] Story loop from the cottage to the cave, the town, the night sky, and the alcove
+- [x] Captain Hugh MacLeod — wreck logs and harbour bearing
+- [x] Nora Bellamy — crest photo and the Butter Tart & Coffee Rush
+- [x] Owen Redpath — blaze reading and the sinkhole warning
+- [x] Dr. Priya Nair — Starlight Night only, lighthouse beam and star alignment
+- [x] Compass Bearing Dial puzzle
+- [x] Vintage Postcard Cipher puzzle
+- [x] Butter Tart & Coffee Rush mini-game, with a postcard and an outfit reward
+- [x] Bruce Trail Blaze Sequence puzzle
+- [x] Lighthouse-Lens & Starlight Vault Lock
+- [x] Hidden cache and customizable Christmas reveal card
+- [x] Inventory tray with Clues & Tools and Wardrobe & Cosmetics tabs
+- [x] Clues: compass, torn chart, postcard, blaze guide, UV flashlight, prism lens, harbour log, cottage key
+- [x] Wearables found in the world or earned in town, shown on the 3D avatar
+- [x] Wardrobe mirror, HUD portrait, and co-op partner all show the equipped outfit
+- [x] Detective phone — Chloe and Sam, hints that follow your progress and difficulty
+- [x] Detective notebook — clues, interviews, bearings, and the Junior task checklist
+- [x] Golden Afternoon / Starlight Night via the cottage alarm clock
+- [x] Night changes the light, the lighthouse beam, the stars, who is outside, and which clues exist
+- [x] Second Chance after a sinkhole, the cliff edge, or the vault trap
 
 ### Co-op and audio
 
-- [ ] 2-player rooms with a 4-letter code
-- [ ] Sync avatars, outfits, zone, position, shared clues, notebook progress, and solved puzzles
-- [ ] "Ping / Look here!" emote
-- [ ] Procedural Web Audio soundscape: waves, pine breeze, soft music, footsteps, chimes, lock clicks, mute
+- [x] 2-player rooms with a 4-letter code
+- [x] Sync avatars, outfits, zone, position, shared clues, notebook progress, and solved puzzles
+- [x] "Ping / Look here!" emote
+- [x] Procedural Web Audio soundscape: waves, pine breeze, soft music, footsteps, chimes, lock clicks, mute
 
 ---
 

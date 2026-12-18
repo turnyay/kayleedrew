@@ -1,0 +1,133 @@
+export class Soundscape {
+  private ctx: AudioContext | null = null;
+  private master: GainNode | null = null;
+  private music: GainNode | null = null;
+  private wind: GainNode | null = null;
+  private wave: GainNode | null = null;
+  private timer = 0;
+  private stepAt = 0;
+  muted = false;
+  private started = false;
+  private noteIndex = 0;
+
+  bind(target: Window): void {
+    const boot = () => {
+      this.ensure();
+      target.removeEventListener("pointerdown", boot);
+      target.removeEventListener("keydown", boot);
+    };
+    target.addEventListener("pointerdown", boot);
+    target.addEventListener("keydown", boot);
+  }
+
+  private ensure(): AudioContext | null {
+    if (this.muted) return null;
+    if (this.ctx) {
+      if (this.ctx.state === "suspended") void this.ctx.resume();
+      return this.ctx;
+    }
+    const Ctx = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (!Ctx) return null;
+    const ctx = new Ctx();
+    const master = ctx.createGain();
+    master.gain.value = 0.22;
+    master.connect(ctx.destination);
+    const music = ctx.createGain();
+    music.gain.value = 0.07;
+    music.connect(master);
+    const wind = this.noise(ctx, 220, 0.03);
+    wind.connect(master);
+    const wave = this.noise(ctx, 140, 0.05);
+    wave.connect(master);
+    this.ctx = ctx;
+    this.master = master;
+    this.music = music;
+    this.wind = wind;
+    this.wave = wave;
+    this.started = true;
+    return ctx;
+  }
+
+  private noise(ctx: AudioContext, freq: number, gain: number): GainNode {
+    const buffer = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < data.length; i += 1) data[i] = Math.random() * 2 - 1;
+    const source = ctx.createBufferSource();
+    source.buffer = buffer;
+    source.loop = true;
+    const filter = ctx.createBiquadFilter();
+    filter.type = "lowpass";
+    filter.frequency.value = freq;
+    const amp = ctx.createGain();
+    amp.gain.value = gain;
+    source.connect(filter);
+    filter.connect(amp);
+    source.start();
+    return amp;
+  }
+
+  setMuted(muted: boolean): void {
+    this.muted = muted;
+    localStorage.setItem("kaylee-drew-muted", muted ? "1" : "0");
+    if (this.master) this.master.gain.value = muted ? 0 : 0.22;
+    if (!muted) this.ensure();
+  }
+
+  loadMute(): void {
+    if (localStorage.getItem("kaylee-drew-muted") === "1") this.setMuted(true);
+  }
+
+  setScene(zone: string, time: "day" | "night"): void {
+    if (!this.wave || !this.wind) return;
+    const wet = zone === "marina" || zone === "lookout" || zone === "cottage";
+    this.wave.gain.value = wet ? (time === "night" ? 0.045 : 0.07) : 0.01;
+    this.wind.gain.value = zone === "trail" || zone === "lookout" ? 0.04 : 0.018;
+  }
+
+  update(dt: number): void {
+    if (!this.started || this.muted || !this.ctx || !this.music) return;
+    this.timer -= dt;
+    if (this.timer > 0) return;
+    const scale = [261.6, 329.6, 392, 493.9, 523.3, 392, 329.6, 293.7];
+    const freq = scale[this.noteIndex % scale.length] ?? 392;
+    this.noteIndex += 1;
+    this.tone(freq, 1.4, 0.08, "sine", this.music);
+    this.timer = 1.35 + (this.noteIndex % 3) * 0.25;
+  }
+
+  step(): void {
+    const now = performance.now();
+    if (now - this.stepAt < 320) return;
+    this.stepAt = now;
+    this.blip(140 + Math.random() * 40, 0.05, 0.03);
+  }
+
+  chime(): void {
+    this.tone(660, 0.18, 0.06, "sine");
+    this.tone(880, 0.28, 0.04, "sine");
+  }
+
+  lock(): void {
+    this.tone(180, 0.08, 0.07, "square");
+    this.tone(90, 0.16, 0.05, "triangle");
+  }
+
+  private blip(freq: number, dur: number, gain: number): void {
+    this.tone(freq, dur, gain, "triangle");
+  }
+
+  private tone(freq: number, dur: number, gain: number, type: OscillatorType, dest?: AudioNode): void {
+    const ctx = this.ensure();
+    if (!ctx || !this.master || this.muted) return;
+    const osc = ctx.createOscillator();
+    const amp = ctx.createGain();
+    osc.type = type;
+    osc.frequency.value = freq;
+    amp.gain.setValueAtTime(gain, ctx.currentTime);
+    amp.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + dur);
+    osc.connect(amp);
+    amp.connect(dest ?? this.master);
+    osc.start();
+    osc.stop(ctx.currentTime + dur + 0.02);
+  }
+}
