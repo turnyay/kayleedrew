@@ -91,18 +91,17 @@ export function createAvatar(): AvatarRig {
   const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.07, 0.1, 8), m.skin);
   neck.position.y = 1.46;
 
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.18, 16, 14), m.skin);
+  const head = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.36, 0.3), m.skin);
   head.position.y = 1.64;
-  const face = new THREE.Mesh(new THREE.CircleGeometry(0.11, 16), m.face);
-  face.position.set(0, 1.63, 0.155);
-  const nose = new THREE.Mesh(new THREE.SphereGeometry(0.028, 8, 6), m.skin);
-  nose.position.set(0, 1.6, 0.175);
+  const face = new THREE.Mesh(new THREE.PlaneGeometry(0.3, 0.34), m.face);
+  face.position.set(0, 1.64, 0.156);
+  const nose = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.07, 0.04), m.skin);
+  nose.position.set(0, 1.6, 0.18);
 
-  const hairCap = new THREE.Mesh(new THREE.SphereGeometry(0.19, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.62), m.hair);
-  hairCap.position.y = 1.68;
-  const hairBack = new THREE.Mesh(new THREE.SphereGeometry(0.17, 14, 10), m.hair);
-  hairBack.scale.set(1.02, 1.15, 0.85);
-  hairBack.position.set(0, 1.58, -0.04);
+  const hairCap = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.16, 0.34), m.hair);
+  hairCap.position.set(0, 1.84, -0.01);
+  const hairBack = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.28, 0.12), m.hair);
+  hairBack.position.set(0, 1.66, -0.12);
   const bangs = new THREE.Mesh(new THREE.SphereGeometry(0.16, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.45), m.hair);
   bangs.position.set(0, 1.74, 0.06);
   const hair: THREE.Group = new THREE.Group();
@@ -220,5 +219,4 @@ export function animateWalk(rig: AvatarRig, moving: boolean, time: number): void
   rig.rightLeg.rotation.x = -swing;
   rig.leftArm.rotation.x = -swing * 0.7;
   rig.rightArm.rotation.x = swing * 0.7;
-  rig.group.position.y = moving ? Math.abs(Math.sin(time * 8)) * 0.04 : 0;
 }

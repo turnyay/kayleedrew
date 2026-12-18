@@ -15,18 +15,12 @@ function paint(key: string, width: number, height: number, draw: (ctx: CanvasRen
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.wrapS = THREE.RepeatWrapping;
   texture.wrapT = THREE.RepeatWrapping;
-  texture.anisotropy = 8;
+  texture.magFilter = THREE.NearestFilter;
+  texture.minFilter = THREE.NearestFilter;
+  texture.generateMipmaps = false;
+  texture.anisotropy = 1;
   cache.set(key, texture);
   return texture;
-}
-
-function speck(ctx: CanvasRenderingContext2D, color: string, n: number, w: number, h: number, size = 2): void {
-  ctx.fillStyle = color;
-  for (let i = 0; i < n; i += 1) {
-    const x = (i * 97 + 13) % w;
-    const y = (i * 57 + 29) % h;
-    ctx.fillRect(x, y, size, size * 0.6);
-  }
 }
 
 export const TEX = {
@@ -74,27 +68,16 @@ export const TEX = {
       }
     }),
   stone: () =>
-    paint("stone", 256, 256, (ctx) => {
-      const bands = ["#d9d4c8", "#c7bfb0", "#b3a894", "#8f8a80", "#e4dccd", "#a89880", "#cfc6b6"];
-      let y = 0;
-      let i = 0;
-      while (y < 256) {
-        const h = 18 + ((i * 13) % 22);
-        ctx.fillStyle = bands[i % bands.length] ?? "#cfc6b6";
-        ctx.fillRect(0, y, 256, h);
-        ctx.fillStyle = "rgba(70,60,48,0.18)";
-        ctx.fillRect(0, y + h - 2, 256, 2);
-        ctx.strokeStyle = "rgba(60,50,40,0.28)";
-        ctx.beginPath();
-        ctx.moveTo(0, y + h * 0.45);
-        ctx.lineTo(80 + (i % 5) * 10, y + 4);
-        ctx.lineTo(180, y + h * 0.7);
-        ctx.lineTo(256, y + 6);
-        ctx.stroke();
-        speck(ctx, "rgba(255,255,255,0.18)", 8, 256, h, 3);
-        y += h;
-        i += 1;
+    paint("stone", 64, 64, (ctx) => {
+      const tones = ["#d9d3c6", "#c3bdb0", "#e7e1d4", "#a9a396", "#8f8b82", "#b7c2a4"];
+      ctx.fillStyle = "#cfc8ba";
+      ctx.fillRect(0, 0, 64, 64);
+      for (let i = 0; i < 48; i += 1) {
+        ctx.fillStyle = tones[i % tones.length] ?? "#cfc8ba";
+        ctx.fillRect((i * 13) % 60, (i * 9) % 60, 6 + (i % 4), 4 + (i % 3));
       }
+      ctx.fillStyle = "#6f7a62";
+      for (let i = 0; i < 10; i += 1) ctx.fillRect((i * 17) % 60, (i * 11) % 60, 3, 2);
     }),
   plaster: () =>
     paint("plaster", 128, 128, (ctx) => {
@@ -141,28 +124,24 @@ export const TEX = {
       for (let i = 0; i < 10; i += 1) ctx.fillRect((i * 41) % 120, (i * 17) % 110, 3, 2);
     }),
   dirt: () =>
-    paint("dirt", 128, 128, (ctx) => {
-      ctx.fillStyle = "#6e5134";
-      ctx.fillRect(0, 0, 128, 128);
-      ctx.fillStyle = "#8a6844";
-      for (let y = 0; y < 128; y += 7) ctx.fillRect(0, y, 128, 2);
-      for (let i = 0; i < 40; i += 1) {
-        ctx.fillStyle = i % 2 ? "#4e3824" : "#a07a52";
-        ctx.fillRect((i * 19) % 120, (i * 13) % 120, 7, 3);
+    paint("dirt", 64, 64, (ctx) => {
+      const tones = ["#6e5134", "#8a6844", "#5a4028", "#a07850", "#7a6248"];
+      ctx.fillStyle = "#6a4e32";
+      ctx.fillRect(0, 0, 64, 64);
+      for (let i = 0; i < 70; i += 1) {
+        ctx.fillStyle = tones[i % tones.length] ?? "#6a4e32";
+        ctx.fillRect((i * 11) % 62, (i * 7) % 62, 3 + (i % 3), 2);
       }
-      ctx.fillStyle = "#9a907f";
-      for (let i = 0; i < 12; i += 1) ctx.fillRect((i * 29) % 118, (i * 31) % 118, 3, 2);
     }),
   grass: () =>
-    paint("grass", 128, 128, (ctx) => {
-      ctx.fillStyle = "#6d8c48";
-      ctx.fillRect(0, 0, 128, 128);
-      ctx.fillStyle = "#87a35a";
-      for (let i = 0; i < 70; i += 1) ctx.fillRect((i * 11) % 128, (i * 7) % 128, 2, 6);
-      ctx.fillStyle = "#c2b36a";
-      for (let i = 0; i < 24; i += 1) ctx.fillRect((i * 23) % 128, (i * 17) % 128, 2, 5);
-      ctx.fillStyle = "#4f6e38";
-      for (let i = 0; i < 30; i += 1) ctx.fillRect((i * 19) % 128, (i * 13) % 128, 1, 7);
+    paint("grass", 64, 64, (ctx) => {
+      const tones = ["#5f8a3e", "#7ea84f", "#3f6a32", "#c6b15a", "#6f9444", "#2f5528"];
+      ctx.fillStyle = "#679143";
+      ctx.fillRect(0, 0, 64, 64);
+      for (let i = 0; i < 90; i += 1) {
+        ctx.fillStyle = tones[i % tones.length] ?? "#679143";
+        ctx.fillRect((i * 9) % 62, (i * 5) % 62, 2, 3 + (i % 3));
+      }
     }),
   blade: () =>
     paint("blade", 32, 64, (ctx) => {
@@ -347,7 +326,7 @@ export const TEX = {
       ctx.stroke();
     }),
   sign(label: string): THREE.CanvasTexture {
-    return paint(`sign:${label}`, 512, 128, (ctx) => {
+    const texture = paint(`sign:${label}`, 512, 128, (ctx) => {
       ctx.fillStyle = "#6b3f22";
       ctx.fillRect(0, 0, 512, 128);
       ctx.fillStyle = "#8a5a32";
@@ -361,6 +340,10 @@ export const TEX = {
       ctx.textBaseline = "middle";
       ctx.fillText(label, 256, 68);
     });
+    texture.magFilter = THREE.LinearFilter;
+    texture.minFilter = THREE.LinearFilter;
+    texture.generateMipmaps = true;
+    return texture;
   },
 };
 
