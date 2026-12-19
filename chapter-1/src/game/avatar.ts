@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { EMPTY_OUTFIT, type Outfit } from "../../shared/protocol";
+import { EMPTY_OUTFIT, type Outfit, type RackItem } from "../../shared/protocol";
 import { TEX, matte } from "./textures";
 
 export type AvatarRig = {
@@ -8,6 +8,11 @@ export type AvatarRig = {
   outer: THREE.Mesh;
   bucket: THREE.Group;
   beanie: THREE.Group;
+  cap: THREE.Mesh;
+  sunhat: THREE.Mesh;
+  trousers: THREE.Mesh[];
+  pockets: THREE.Mesh[];
+  shoes: { id: Outfit["footwear"]; mesh: THREE.Mesh }[];
   glasses: THREE.Group;
   charm: THREE.Group;
   hairCap: THREE.Object3D;
@@ -46,18 +51,16 @@ const shared = new Map<string, THREE.MeshStandardMaterial>();
 function fabric(key = "plain") {
   let material = shared.get(key);
   if (!material) {
-    const map =
-      key === "flannel"
-        ? TEX.plaid()
-        : key === "sweater" || key === "beanie"
-          ? TEX.knit()
-          : key === "trench"
-            ? TEX.wool()
-            : undefined;
-    const dye = key === "shirt" ? "#286173" : key === "slicker" ? "#ffbc22" : "#ffffff";
+    const maps: Record<string, () => THREE.Texture> = {
+      flannel: TEX.plaid, sweater: TEX.knit, beanie: TEX.knit, trench: TEX.wool,
+      "sailor-top": TEX.sailor, "plum-cords": TEX.corduroy,
+    };
+    const dyes: Record<string, string> = {
+      shirt: "#286173", slicker: "#ffbc22", "sunset-shirt": "#f3a637", jeans: "#293851", "cargo-pants": "#77864e",
+    };
     material = new THREE.MeshStandardMaterial({
-      color: dye,
-      map: map ?? null,
+      color: dyes[key] ?? "#ffffff",
+      map: maps[key]?.() ?? null,
       vertexColors: true,
       flatShading: true,
       side: THREE.DoubleSide,
@@ -421,7 +424,28 @@ function hairdo(parent: THREE.Group, detail: Cut) {
   return { hairCap: cap.mesh(parent), bangs: fringe.mesh(parent), braid };
 }
 
+function rackHat(id: "ball-cap" | "sunhat") {
+  const hat = new Cut();
+  if (id === "ball-cap") {
+    hat.loft("#284b86", [[0, 0.193, 0.199], [0.08, 0.194, 0.198], [0.155, 0.14, 0.143], [0.196, 0.046, 0.046]], 12);
+    hat.gem("#203965", 0, 0.006, 0.213, 0.174, 0.018, 0.142, 12);
+    hat.gem(GOLD, 0, 0.2, 0, 0.021, 0.012);
+    for (let i = 0; i < 5; i++) {
+      const a = i * Math.PI * 0.4;
+      hat.rod(GOLD, [0, 0.091, 0.195], [0.045 * Math.sin(a), 0.091 + 0.045 * Math.cos(a), 0.193], 0.011);
+    }
+  } else {
+    hat.loft("#f0c378", [[0, 0.34, 0.32], [0.017, 0.34, 0.32], [0.05, 0.2, 0.2],
+      [0.179, 0.165, 0.165], [0.205, 0.13, 0.13]], 16);
+    hat.loft(WINE, [[0.05, 0.203, 0.203], [0.102, 0.19, 0.19]], 16);
+    for (const s of SIDES) hat.gem(RED, s * 0.05, 0.078, -0.198, 0.063, 0.053, 0.032);
+  }
+  return hat;
+}
+
 function accessories(parent: THREE.Group, detail: Cut) {
+  const cap = rackHat("ball-cap").mesh(parent), sunhat = rackHat("sunhat").mesh(parent);
+  cap.position.y = sunhat.position.y = 1.706;
   const bucket = joint(parent),
     beanie = joint(parent),
     glasses = joint(parent);
@@ -601,7 +625,7 @@ function accessories(parent: THREE.Group, detail: Cut) {
     6,
   );
   lamp.mesh(charm, fabric("lamp"));
-  return { bucket, beanie, glasses, scarf, bag, charm };
+  return { bucket, beanie, cap, sunhat, glasses, scarf, bag, charm };
 }
 
 function tailoring(parent: THREE.Group, detail: Cut) {
@@ -765,13 +789,17 @@ function thigh(c: Cut, x: number, pants: string) {
   ]);
 }
 
-function shin(c: Cut, x: number, pants: string) {
+function trouserLeg(c: Cut, x: number, pants: string) {
   c.loft(pants, [
+    [0.104, 0.065, 0.069, x],
     [0.265, 0.065, 0.067, x],
     [0.389, 0.076, 0.086, x, -0.01],
     [0.47, 0.07, 0.074, x],
     [0.515, 0.065, 0.069, x],
   ]);
+}
+
+function bootShaft(c: Cut, x: number) {
   c.loft("#4f3029", [
     [0.081, 0.067, 0.075, x],
     [0.174, 0.062, 0.069, x],
@@ -787,6 +815,11 @@ function shin(c: Cut, x: number, pants: string) {
     [0.341, 0.09, 0.097, x, -0.005],
   ]);
   c.gem(GOLD, x + Math.sign(x) * 0.073, 0.33, 0.031, 0.014, 0.018, 0.013, 4);
+}
+
+function shin(c: Cut, x: number, pants: string) {
+  trouserLeg(c, x, pants);
+  bootShaft(c, x);
 }
 
 function boot(c: Cut, x: number) {
@@ -808,6 +841,74 @@ function boot(c: Cut, x: number) {
     [0.121, 0.07, 0.083, x],
     [0.147, 0.07, 0.079, x],
   ]);
+}
+
+// The shoes and tall cuffs attach to different joints so the ankle can bend.
+function footwear(id: Outfit["footwear"], x: number, foot: Cut, calf: Cut) {
+  if (!id) {
+    bootShaft(calf, x);
+    boot(foot, x);
+    return;
+  }
+  const rain = id === "rain-boots", rubber = "#177872";
+  foot.loft(rain ? "#153b42" : IVORY, [[0, 0.079, 0.15, x, 0.05], [0.035, 0.085, 0.157, x, 0.05]], 10);
+  foot.loft(rain ? rubber : RED, [[0.035, 0.084, 0.155, x, 0.05], [0.077, 0.08, 0.145, x, 0.047],
+    [0.109, 0.074, 0.101, x, 0.024], [0.145, 0.072, 0.079, x]], 10);
+  if (rain) {
+    calf.loft(rubber, [[0.083, 0.072, 0.078, x], [0.17, 0.077, 0.079, x], [0.4, 0.094, 0.11, x]]);
+    calf.loft(GOLD, [[0.355, 0.096, 0.108, x], [0.395, 0.098, 0.114, x]]);
+  } else {
+    foot.gem(IVORY, x, 0.061, 0.155, 0.068, 0.036, 0.054);
+    for (let i = 0; i < 3; i++) {
+      const y = 0.128 - i * 0.011, z = 0.103 + i * 0.019;
+      foot.rod(IVORY, [x - 0.041, y, z], [x + 0.041, y, z], 0.008);
+    }
+  }
+}
+
+function cargoPocket(c: Cut, x: number) {
+  const side = Math.sign(x);
+  c.gem("#61703e", x + side * 0.075, 0.649, 0.025, 0.045, 0.089, 0.078);
+  c.gem("#93a066", x + side * 0.085, 0.687, 0.025, 0.047, 0.031, 0.081);
+  c.gem(GOLD, x + side * 0.131, 0.684, 0.025, 0.01);
+}
+
+/** Display pieces share fabrics, hats and footwear with the moving rig. */
+export function rackItem(id: RackItem) {
+  const group = new THREE.Group();
+  const cloth = new Cut(), trim = new Cut();
+  if (id === "ball-cap" || id === "sunhat") {
+    rackHat(id).mesh(group);
+  } else if (id === "rain-boots" || id === "sneakers") {
+    for (const s of SIDES) footwear(id, s * 0.102, cloth, cloth);
+    cloth.mesh(group);
+  } else {
+    // Hang from a brass hook at the model origin, on a wooden hanger.
+    trim.rod(GOLD, [0, 0.031, 0], [0, -0.12, 0], 0.011);
+    for (const s of SIDES) trim.rod(HIDE, [0, -0.1, 0], [s * 0.172, -0.17, 0], 0.015);
+    if (id === "cargo-pants" || id === "plum-cords") {
+      cloth.loft("#ffffff", [[-0.334, 0.174, 0.062], [-0.152, 0.178, 0.065]]);
+      trim.loft(HIDE, [[-0.214, 0.18, 0.068], [-0.174, 0.182, 0.068]]);
+      trim.gem(GOLD, 0, -0.19, 0.067, 0.027, 0.018, 0.009);
+      for (const s of SIDES) {
+        cloth.loft("#ffffff", [[-1, 0.066, 0.047, s * 0.096], [-0.597, 0.076, 0.054, s * 0.092],
+          [-0.328, 0.087, 0.062, s * 0.085], [-0.24, 0.085, 0.056, s * 0.085]]);
+        if (id === "cargo-pants") trim.gem("#596537", s * 0.129, -0.461, 0.045, 0.063, 0.084, 0.02);
+      }
+    } else {
+      cloth.loft("#ffffff", [[-0.819, 0.171, 0.077], [-0.514, 0.149, 0.067],
+        [-0.218, 0.181, 0.084], [-0.15, 0.074, 0.052]]);
+      for (const s of SIDES) {
+        cloth.loft("#ffffff", [[-0.765, 0.036, 0.047, s * 0.18], [-0.43, 0.048, 0.057, s * 0.175],
+          [-0.24, 0.056, 0.067, s * 0.163], [-0.19, 0.036, 0.047, s * 0.135]]);
+      }
+      trim.loft(id === "sailor-top" ? "#203965" : "#be582d", [[-0.21, 0.083, 0.087], [-0.144, 0.082, 0.068]]);
+      for (let i = 0; i < 4; i++) trim.gem(IVORY, 0, -0.283 - i * 0.113, 0.08, 0.012);
+    }
+    cloth.mesh(group, fabric(id));
+    trim.mesh(group);
+  }
+  return group;
 }
 
 function arm(cloth: Cut, trim: Cut, s: number, color: string, skin: string, bent: boolean) {
@@ -850,26 +951,29 @@ export function createAvatar(): AvatarRig {
   const clothes = tailoring(chest, detail);
   const gear = accessories(chest, detail);
   detail.mesh(chest);
+  const trousers: THREE.Mesh[] = [], pockets: THREE.Mesh[] = [], shoes: AvatarRig["shoes"] = [];
   const legs = [],
     knees = [],
     feet = [],
     arms = [],
     sleeves = [];
   for (const s of SIDES) {
-    const x = s * 0.101,
-      pants = "#293851";
+    const x = s * 0.101;
     const leg = joint(pelvis, x, HIP),
       knee = joint(leg, 0, KNEE - HIP),
       foot = joint(knee, 0, ANKLE - KNEE);
-    const upper = new Cut(),
-      lower = new Cut(),
-      shoe = new Cut();
-    thigh(upper, x, pants);
-    shin(lower, x, pants);
-    boot(shoe, x);
-    upper.mesh(leg, fabric(), [x, HIP, 0]);
-    lower.mesh(knee, fabric(), [x, KNEE, 0]);
-    shoe.mesh(foot, fabric(), [x, ANKLE, 0]);
+    const upper = new Cut(), lower = new Cut(), pocket = new Cut();
+    thigh(upper, x, "#ffffff");
+    trouserLeg(lower, x, "#ffffff");
+    cargoPocket(pocket, x);
+    trousers.push(upper.mesh(leg, fabric(), [x, HIP, 0]), lower.mesh(knee, fabric(), [x, KNEE, 0]));
+    pockets.push(pocket.mesh(leg, fabric(), [x, HIP, 0]));
+    for (const id of [null, "rain-boots", "sneakers"] as const) {
+      const shoe = new Cut(), calf = new Cut();
+      footwear(id, x, shoe, calf);
+      shoes.push({ id, mesh: shoe.mesh(foot, fabric(), [x, ANKLE, 0]) });
+      if (id !== "sneakers") shoes.push({ id, mesh: calf.mesh(knee, fabric(), [x, KNEE, 0]) });
+    }
     legs.push(leg);
     knees.push(knee);
     feet.push(foot);
@@ -890,6 +994,9 @@ export function createAvatar(): AvatarRig {
     ...clothes,
     ...hair,
     ...gear,
+    trousers,
+    pockets,
+    shoes,
     knees,
     feet,
     leftLeg: legs[0],
@@ -918,41 +1025,98 @@ export function applyOutfit(rig: AvatarRig, outfit: Outfit) {
   }
   rig.bucket.visible = outfit.hat === "bucket-hat";
   rig.beanie.visible = outfit.hat === "beanie";
+  rig.cap.visible = outfit.hat === "ball-cap";
+  rig.sunhat.visible = outfit.hat === "sunhat";
+  for (const mesh of rig.trousers) mesh.material = fabric(outfit.pants ?? "jeans");
+  for (const mesh of rig.pockets) mesh.visible = outfit.pants === "cargo-pants";
+  for (const { id, mesh } of rig.shoes) mesh.visible = id === (outfit.footwear ?? null);
   rig.hairCap.visible = rig.bangs.visible = outfit.hat === null;
   rig.glasses.visible = outfit.glasses;
   rig.charm.visible = outfit.charm;
 }
 
-export function animateWalk(rig: AvatarRig, moving: boolean, time: number, running = false): void {
-  const phase = time * 8,
-    stride = moving ? Math.cos(phase) : 0,
-    lift = moving ? Math.sin(phase) : 0;
-  const breath = Math.sin(time * 2.2);
-  rig.pelvis.position.y = moving ? (running ? -0.14 + 0.115 * lift * lift : -0.081 + 0.046 * lift * lift) : 0;
-  rig.body.rotation.set(moving ? (running ? 0.24 : 0.084) : 0.009 * breath, -0.108 * stride, 0.024 * lift);
-  const swingArm = (running ? 0.79 : 0.46) * stride;
-  rig.leftArm.rotation.x = -swingArm;
-  rig.rightArm.rotation.x = swingArm;
-  rig.braid.rotation.set(0.054 + 0.038 * breath + 0.15 * lift * lift, 0, 0.15 * lift + 0.043 * breath);
-  rig.scarf.rotation.set(moving ? 0.48 + 0.14 * lift : 0.063 + 0.052 * breath, 0, 0.11 * stride + 0.049 * breath);
-  rig.bag.rotation.x = 0.06 + 0.087 * lift;
-  rig.charm.rotation.z = 0.36 * stride + 0.05 * breath;
+/** gait 0 = idle → 1 = full cycle; run 0 = walk → 1 = sprint. Both may be fractional.
+ * `phase` must be accumulated externally at the blended cadence so rate changes stay continuous. */
+export function animateWalk(rig: AvatarRig, gait = 0, phase = 0, run = 0, clock = 0): void {
+  const moving = gait > 0.001;
+  const runAmt = THREE.MathUtils.clamp(run, 0, 1);
+  // Ease airborne / long-stride cues in late so early blend stays a walk (avoids a mid-stride hop).
+  const runAir = runAmt * runAmt * (3 - 2 * runAmt);
+  const stride = moving ? Math.cos(phase) * gait : 0;
+  const lift = moving ? Math.sin(phase) * gait : 0;
+  const breath = Math.sin(clock * 2.2);
+  // Longer flight than a walk: both feet clear while the hips coast forward.
+  const flight = moving
+    ? Math.pow(Math.max(0, 1 - Math.abs(stride / Math.max(gait, 0.001)) * 1.2), 1.25) * runAir
+    : 0;
+  const lean = THREE.MathUtils.lerp(0.084, 0.28 + 0.03 * flight, runAmt);
+  const hipY = THREE.MathUtils.lerp(-0.081 + 0.046 * lift * lift, -0.015 + 0.05 * flight, runAmt);
+  if (!moving) {
+    rig.pelvis.position.set(0, 0, 0);
+    rig.pelvis.rotation.set(0, 0, 0);
+    rig.body.rotation.set(0.009 * breath, 0, 0);
+  } else {
+    rig.pelvis.position.set(0.008 * stride * runAmt, hipY * gait, 0);
+    rig.pelvis.rotation.set(0.01 * flight, 0.015 * stride * runAmt, THREE.MathUtils.lerp(0.03, 0.02, runAmt) * stride);
+    rig.body.rotation.set(lean, THREE.MathUtils.lerp(-0.108, -0.07, runAmt) * stride, THREE.MathUtils.lerp(0.024, 0.015, runAmt) * lift);
+  }
+  const swingArm = THREE.MathUtils.lerp(0.46, 0.98, runAmt) * stride;
+  const armZ = THREE.MathUtils.lerp(0.041, 0.1, runAmt);
+  rig.leftArm.rotation.set(-swingArm, 0, -armZ);
+  rig.rightArm.rotation.set(swingArm, 0, armZ);
+  const whip = moving ? THREE.MathUtils.lerp(0.15, 0.24, runAmt) : 0;
+  rig.braid.rotation.set(
+    0.054 + 0.038 * breath + whip * lift * lift + flight * 0.1,
+    0.06 * stride * runAmt,
+    whip * lift + 0.043 * breath,
+  );
+  rig.scarf.rotation.set(
+    moving
+      ? THREE.MathUtils.lerp(0.48 + 0.14 * lift, 0.52 + 0.12 * lift + 0.08 * flight, runAmt)
+      : 0.063 + 0.052 * breath,
+    0.05 * stride * runAmt,
+    0.11 * stride + 0.049 * breath,
+  );
+  rig.bag.rotation.set(0.06 + THREE.MathUtils.lerp(0.087, 0.1, runAmt) * lift + flight * 0.05, 0, 0.06 * stride * runAmt);
+  rig.charm.rotation.z = THREE.MathUtils.lerp(0.36, 0.4, runAmt) * stride + 0.05 * breath;
 
   // Solve thigh and shin angles to the ankle target; fold the knee on the
   // returning stride, counter-rotate the sole and leave world position to World.
   const a = HIP - KNEE,
     b = KNEE - ANKLE;
+  // Keep ankle targets inside the limb’s reach so acos never clamps mid-blend.
+  const maxSpan = a + b - 0.018;
   for (let i = 0; i < 2; i++) {
     const rising = Math.max(0, -SIDES[i] * lift);
-    const down = a + b + rig.pelvis.position.y - (running ? 0.32 : 0.163) * rising;
-    const forward = SIDES[i] * stride * (running ? 0.45 : 0.34);
+    const drive = Math.max(0, SIDES[i] * lift);
+    // Run uses a flat ellipse: long reach, modest tuck — not a high-knee stomp.
+    const tuck = Math.pow(Math.max(0, rising / Math.max(gait, 0.001)), 1.45) * gait;
+    let down = moving
+      ? a +
+        b +
+        rig.pelvis.position.y -
+        THREE.MathUtils.lerp(0.163 * rising, 0.26 * tuck + 0.15 * flight, runAmt)
+      : a + b;
+    // Sweep the foot forward on recovery, then pull it under for push-off.
+    const reach = THREE.MathUtils.lerp(0.34, 0.48, runAmt);
+    let forward = moving ? SIDES[i] * stride * reach + runAir * (0.1 * tuck - 0.06 * drive) : 0;
+    const span = Math.hypot(down, forward);
+    if (moving && span > maxSpan) {
+      const scale = maxSpan / span;
+      down *= scale;
+      forward *= scale;
+    }
     const bend = moving
       ? Math.acos(THREE.MathUtils.clamp((down * down + forward * forward - a * a - b * b) / (2 * a * b), -1, 1))
       : 0;
-    const swing = -Math.atan2(forward, down) - Math.atan2(b * Math.sin(bend), a + b * Math.cos(bend));
-    (i === 0 ? rig.leftLeg : rig.rightLeg).rotation.x = swing;
+    const swing = moving
+      ? -Math.atan2(forward, down) - Math.atan2(b * Math.sin(bend), a + b * Math.cos(bend))
+      : 0;
+    (i === 0 ? rig.leftLeg : rig.rightLeg).rotation.set(swing, 0, 0);
     rig.knees[i].rotation.x = bend;
-    rig.feet[i].rotation.x = -swing - bend + rising * 0.24;
+    // Point the toe through swing; land flatter so it doesn't look like a slam.
+    const footLift = THREE.MathUtils.lerp(rising * 0.24, tuck * 0.28 + drive * 0.12 - flight * 0.22, runAmt);
+    rig.feet[i].rotation.x = -swing - bend + footLift;
     const fold = moving ? Math.max(0, Math.sin(rig.body.rotation.x - swing)) : 0;
     rig.torso.morphTargetInfluences![i] = rig.knit.morphTargetInfluences![i] = fold;
     rig.outer.morphTargetInfluences![i] = rig.trench.morphTargetInfluences![i] = rig.slicker.morphTargetInfluences![i] = fold;
@@ -1290,6 +1454,83 @@ function astronomer(c: Cut, shirt: string, hair: string) {
     if (i) c.rod(GOLD, stars[i - 1], p, 0.003, 4);
   });
   c.gem(GOLD, -0.085, 1.386, 0.147, 0.033, 0.042, 0.014, 4);
+}
+
+// A lighter rig for passers-by: each limb swings as a single piece.
+export function createWalker(shirt: string, skin: string, hair: string, dog = false) {
+  const group = new THREE.Group(), body = new Cut();
+  head(group, body, `walker:${skin}`, skin, hair);
+  crown(body, hair);
+  body.loft(shirt, [
+    [0.81, 0.214, 0.15], [1.06, 0.19, 0.138], [1.29, 0.238, 0.152],
+    [1.36, 0.226, 0.12], [1.42, 0.093, 0.09],
+  ]);
+  body.loft(IVORY, [[1.385, 0.148, 0.111], [1.425, 0.097, 0.093]]);
+  if (dog) {
+    body.gem(shirt, 0, 1.79, 0, 0.196, 0.115, 0.2, 10);
+    body.gem(shirt, 0, 1.727, 0.158, 0.164, 0.018, 0.128, 10);
+    // Leash runs from the bent hand to the dog's collar.
+    body.rod(RED, [0.27, 0.91, 0.23], [0.42, 0.55, 0.7], 0.014);
+    body.rod(RED, [0.42, 0.55, 0.7], [0.56, 0.49, 1.24], 0.014);
+  }
+  body.mesh(group);
+  const limbs = SIDES.map((s) => {
+    const leg = new Cut(), sleeve = new Cut(), x = s * 0.105;
+    thigh(leg, x, "#29394f");
+    shin(leg, x, "#29394f");
+    boot(leg, x);
+    arm(sleeve, sleeve, s, shirt, skin, dog && s > 0);
+    const hip = leg.mesh(group, fabric(), [x, HIP, 0]);
+    hip.position.set(x, HIP, 0);
+    const shoulder = sleeve.mesh(group, fabric(), [0, 1.32, 0]);
+    shoulder.position.y = 1.32;
+    return { s, hip, shoulder };
+  });
+  const trot = dog ? walkingDog(joint(group, 0.56, 0, 1.02)) : null;
+  function walk(phase: number) {
+    const swing = Math.sin(phase);
+    for (const { s, hip, shoulder } of limbs) {
+      hip.rotation.x = s * swing * 0.36;
+      if (!dog || s < 0) shoulder.rotation.x = -s * swing * 0.33;
+    }
+    trot?.(phase * 1.7);
+  }
+  return { group, walk };
+}
+
+function walkingDog(group: THREE.Group) {
+  const coat = "#c58139", ear = "#874321", nose = "#241919";
+  const c = new Cut();
+  c.gem(coat, 0, 0.36, 0, 0.155, 0.155, 0.36, 10);
+  c.gem(IVORY, 0, 0.39, 0.21, 0.125, 0.17, 0.115);
+  c.rod(RED, [0, 0.46, 0.2], [0, 0.51, 0.23], 0.133, 10);
+  c.gem(coat, 0, 0.591, 0.28, 0.15, 0.15, 0.16, 10);
+  c.gem(IVORY, 0, 0.543, 0.417, 0.088, 0.059, 0.105);
+  c.gem(nose, 0, 0.57, 0.508, 0.043, 0.032, 0.026);
+  for (const s of SIDES) {
+    c.gem(ear, s * 0.131, 0.55, 0.247, 0.056, 0.135, 0.09);
+    c.gem(nose, s * 0.069, 0.625, 0.406, 0.018);
+  }
+  c.mesh(group);
+  const tail = joint(group, 0, 0.39, -0.264), tuft = new Cut();
+  tuft.rod(coat, [0, 0, 0], [0, 0.148, -0.219], 0.042);
+  tuft.rod(IVORY, [0, 0.148, -0.219], [0, 0.243, -0.26], 0.033);
+  tuft.mesh(tail);
+  const pairs = SIDES.map((s) => {
+    const legs = new Cut();
+    for (const dir of SIDES) {
+      const x = s * dir * 0.092, z = dir * 0.217;
+      legs.rod(coat, [x, 0, z], [x, -0.296, z], 0.046);
+      legs.gem(IVORY, x, -0.31, z + 0.016, 0.055, 0.04, 0.075);
+    }
+    const mesh = legs.mesh(group);
+    mesh.position.y = 0.35;
+    return mesh;
+  });
+  return (phase: number) => {
+    tail.rotation.y = Math.sin(phase * 1.5) * 0.73;
+    for (const [i, mesh] of pairs.entries()) mesh.rotation.x = SIDES[i] * Math.sin(phase) * 0.48;
+  };
 }
 
 /** Static locals face +Z. All of their tailoring and props share a single mesh. */

@@ -113,10 +113,10 @@ class Frame {
   }
 }
 
-function yacht(f: Frame, random: Random, fingerSide: number) {
-  const canvas = [0x26456b, 0x173452, 0x30677a, 0x28665d, 0x8c3340, 0x405e86][Math.floor(random() * 6)];
-  const cruiser = random() < 0.24;
-  const stripe = random() < 0.65 ? navy : canvas;
+function yacht(f: Frame, random: Random, fingerSide: number, trailerPaint?: number) {
+  const canvas = trailerPaint ?? [0x26456b, 0x173452, 0x30677a, 0x28665d, 0x8c3340, 0x405e86][Math.floor(random() * 6)];
+  const cruiser = trailerPaint !== undefined || random() < 0.24;
+  const stripe = trailerPaint ?? (random() < 0.65 ? navy : canvas);
   // Half-breadths at successive stations. The raked stem, sheer, boot stripe
   // and narrow gunwale all follow the same curves, including the transom.
   const stations = [
@@ -128,7 +128,7 @@ function yacht(f: Frame, random: Random, fingerSide: number) {
     [3.4, 1.38, 1.01],
     [4.35, 1.19, 1.05],
   ];
-  const hull = random() < 0.09 ? stripe : white;
+  const hull = trailerPaint ?? (random() < 0.09 ? stripe : white);
   const paint = [navy, stripe, hull, stripe, enamel];
   const section = (side: number, [z, w, h]: number[]) => [
     f.p(side * w * 0.58, -0.45, z * 0.81),
@@ -152,11 +152,12 @@ function yacht(f: Frame, random: Random, fingerSide: number) {
       f.solid.quad(right[i], b[i], b[i + 1], right[i + 1], c);
     });
     f.solid.quad(left[5], a[5], b[5], right[5], white);
+    if (trailerPaint) f.solid.quad(left[0], right[0], b[0], a[0], navy);
     left = a;
     right = b;
   }
   close();
-  f.shadow(0, 0.045, 0, 2.95, 6.65);
+  if (!trailerPaint) f.shadow(0, 0.045, 0, 2.95, 6.65);
   f.box(0, 1.19, -0.56, 2.35, 0.5, 4.3, enamel, 2.02, 3.64, 0.24);
   f.box(0, 1.53, -0.32, 2.04, 0.21, 3.65, glass, 1.91, 3.37, 0.1);
   f.box(0, 1.68, -0.22, 2.02, 0.105, 3.51, white);
@@ -173,9 +174,9 @@ function yacht(f: Frame, random: Random, fingerSide: number) {
       f.line([s * w, h, z], rail);
       previous = rail;
     }
-    f.line([s * 0.47, 1.19, -4.2], [s * 1.9, 0.62 / f.scale, -4.9 - 0.43 / f.scale], 0x716657);
+    if (fingerSide) f.line([s * 0.47, 1.19, -4.2], [s * 1.9, 0.62 / f.scale, -4.9 - 0.43 / f.scale], 0x716657);
   }
-  for (const z of [-1.2, 1.38]) {
+  if (fingerSide) for (const z of [-1.2, 1.38]) {
     const x = fingerSide * 1.62;
     f.line([x, 0.85, z], [fingerSide * 1.46, 1.44, z]);
     f.round(x, 0.3, z, 0.076, 0.136, 0.12, enamel);
@@ -366,7 +367,36 @@ function lighthouse(f: Frame, lens: Batch, night: boolean) {
   f.round(0, 7.285, 0, 0.155, 0.047, 0.18, red);
 }
 
-export function buildHarbour(group: THREE.Group, geo: GeoCollection, night: boolean): void {
+function trailer(f: Frame, random: Random, paint: number, size: number) {
+  const tire = 0x21242a, frame = 0x707d88;
+  f.shadow(0, 0.016, -0.3, 1.48, 3.66);
+  f.box(0, 0.34, 0.65, 2.05, 0.11, 0.14, frame);
+  f.box(0, 0.41, 2.18, 1.98, 0.16, 0.16, steel);
+  f.box(0, 0.42, -3.04, 0.14, 0.13, 0.95, steel);
+  f.round(0, 0, -3.06, 0.065, 0.04, 0.45, frame);
+  f.round(0, 0.39, -3.51, 0.095, 0.085, 0.1, steel);
+  f.box(0, 0.71, -2.46, 0.09, 0.6, 0.1, frame);
+  for (const s of sides) {
+    f.box(s * 0.65, 0.41, 0.51, 0.13, 0.15, 3.42, steel);
+    f.box(s * 0.49, 0.52, 0.2, 0.14, 0.12, 3.5, tire);
+    f.box(s * 0.85, 0.42, 2.28, 0.19, 0.12, 0.06, cherry);
+    // Angled rails meet at the hitch.
+    const rail = new Frame(f.solid, f.lines, f.shade, f.p(s * 0.325, 0, -1.89), s * 0.42, 0.907);
+    rail.box(0, 0.41, 0, 0.13, 0.15, 1.61, steel);
+    f.box(s * 1.04, 0.7, 0.65, 0.33, 0.065, 0.95, steel);
+    const wheel = (i: number, x: number, r: number) =>
+      f.p(s * x, 0.32 + Math.sin(i * Math.PI / 6) * r, 0.65 + Math.cos(i * Math.PI / 6) * r);
+    for (let i = 0; i < 12; i++) {
+      const a = wheel(i, 1.16, 0.32), b = wheel(i + 1, 1.16, 0.32);
+      f.solid.quad(a, b, wheel(i + 1, 0.94, 0.32), wheel(i, 0.94, 0.32), tire);
+      f.solid.quad(a, b, wheel(i + 1, 1.16, 0.18), wheel(i, 1.16, 0.18), tire);
+      f.solid.quad(wheel(i, 1.16, 0.18), wheel(i + 1, 1.16, 0.18), wheel(i + 1, 1.19, 0.02), wheel(i, 1.19, 0.02), steel);
+    }
+  }
+  yacht(new Frame(f.solid, f.lines, f.shade, f.p(0, 0.57 + 0.45 * size, 0), f.dx, f.dz, size), random, 0, paint);
+}
+
+export function buildHarbour(group: THREE.Group, geo: GeoCollection, night: boolean, ground: (x: number, z: number) => number): void {
   let seed = 3307;
   const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   const lines = new Batch(),
@@ -401,6 +431,16 @@ export function buildHarbour(group: THREE.Group, geo: GeoCollection, night: bool
   }
   if (rocks.positions.length) add(rocks, "Limestone breakwater");
   for (const basin of basins) if (basin.positions.length) add(basin, "Marina slips");
+  const lot = new Batch();
+  // Stalls at the entrance lot, then the dock-side row on the angled marina apron.
+  for (const [z, paint, size] of [[-154.2, navy, 0.58], [-148.6, red, 0.62], [-145.8, 0x25756e, 0.56]]) {
+    trailer(new Frame(lot, lines, shade, [12, ground(12.65, z), z], 1, 0), random, paint, size);
+  }
+  for (const [along, paint, size] of [[8.4, 0x226181, 0.61], [14, red, 0.56], [16.8, navy, 0.63]]) {
+    const x = 51 + 0.887 * along - 0.461 * 0.8, z = -78 + 0.461 * along + 0.887 * 0.8;
+    trailer(new Frame(lot, lines, shade, [x, ground(x - 0.3, z + 0.58), z], -0.461, 0.887), random, paint, size);
+  }
+  add(lot, "Marina boats on trailers");
   const tower = new Batch();
   lighthouse(new Frame(tower, lines, shade, [144, 1.3, -68], -0.96, -0.28), lens, night);
   add(tower, "Lion's Head Harbour Light");

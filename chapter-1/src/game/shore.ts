@@ -1,5 +1,5 @@
 import * as T from "three";
-import { cabinWorld } from "./cottageLayout";
+import { cabinLocal, cabinWorld } from "./cottageLayout";
 import { rng } from "./wilds";
 
 // Small wave-rounded limestone chips, with shadows baked into a seamless
@@ -45,15 +45,14 @@ export function dressBruin(group: T.Group, ground: (x: number, z: number) => num
   const material = new T.MeshLambertMaterial();
   // Cull short stretches independently. Only the damp lower bank has large
   // glacial boulders; the upper edge breaks into smaller white cobbles.
-  for (let section = -96; section < 112; section += 16) {
-    const count = Math.abs(section) < 48 ? 1650 : 720;
+  function scatter(name: string, count: number, point: () => { x: number; z: number } | null, maxHeight: number) {
     const rocks = new T.InstancedMesh(stone, material, count);
     let n = 0;
     for (let i = 0; i < count; i++) {
-      const along = section + 16 * r();
-      const p = cabinWorld(along, 24 + 24 * r());
+      const p = point();
+      if (!p) continue;
       const h = ground(p.x, p.z);
-      if (h > 2.04 + r() * 0.26 || h < -0.25) continue;
+      if (h > maxHeight + r() * 0.26 || h < -0.25) continue;
       const size = 0.085 + 0.19 * r() + (h < 1.25 && r() < 0.14 ? 0.52 * r() : 0);
       transform.position.set(p.x, h - 0.035, p.z);
       transform.rotation.set((r() - 0.5) * 0.56, r() * Math.PI, (r() - 0.5) * 0.46);
@@ -64,8 +63,35 @@ export function dressBruin(group: T.Group, ground: (x: number, z: number) => num
       rocks.setColorAt(n++, color);
     }
     rocks.count = n;
-    rocks.name = "Bruin Street limestone";
+    rocks.name = name;
     rocks.receiveShadow = true;
     group.add(rocks);
+  }
+  for (let section = -96; section < 112; section += 16) {
+    scatter("Bruin Street limestone", Math.abs(section) < 48 ? 1650 : 720,
+      () => cabinWorld(section + 16 * r(), 24 + 24 * r()), 2.04);
+  }
+
+  // The coast curves away from Bruin. Trace the first dry bank from the
+  // open bay, not the sheltered slips on the other side of the peninsula.
+  const start = -40, end = 156;
+  const bank: number[] = [];
+  for (let x = start; x <= end; x++) {
+    let z = -270;
+    while (z < -50 && ground(x, z) < 0) z += 2;
+    const lo = ground(x, z - 2), hi = ground(x, z);
+    bank.push(z - 2 + 2 * T.MathUtils.clamp(-lo / (hi - lo || 1), 0, 1));
+  }
+  for (let x = start; x < end; x += 16) {
+    const span = Math.min(end - x, 16);
+    scatter("Harbour shoreline limestone", span * 52, () => {
+      const east = x + span * r();
+      const i = Math.floor(east) - start;
+      const edge = T.MathUtils.lerp(bank[i], bank[i + 1], east - Math.floor(east));
+      const z = edge - 0.45 + 9 * r() ** 1.6;
+      // Skip points already covered by the Bruin scatter.
+      const local = cabinLocal(east, z);
+      return local.x >= -96 && local.z < 48 ? null : { x: east, z };
+    }, 1.28);
   }
 }

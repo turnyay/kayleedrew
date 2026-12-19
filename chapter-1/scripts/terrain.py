@@ -149,7 +149,9 @@ def vectors():
     for way in osm.iter('way'):
         tags = {t.get('k'): t.get('v') for t in way.findall('tag')}
         road = tags.get('highway')
-        if road:
+        if tags.get('amenity') == 'parking' or tags.get('parking'):
+            kind = 'parking'
+        elif road:
             kind = 'trail' if road in ['path', 'footway', 'steps', 'track'] else 'street'
         elif tags.get('man_made') in ['pier', 'breakwater']:
             kind = 'pier'
@@ -159,13 +161,19 @@ def vectors():
             kind = 'beach'
         else:
             continue
-        coords = [points[n.get('ref')] for n in way.findall('nd')]
-        shape = Polygon if kind in ['beach', 'building'] else LineString
+        coords = [points[n.get('ref')] for n in way.findall('nd') if n.get('ref') in points]
+        if len(coords) < (3 if kind in ['beach', 'building', 'parking'] else 2):
+            continue
+        shape = Polygon if kind in ['beach', 'building', 'parking'] else LineString
         geom = shape(coords).intersection(bounds)
         for part in getattr(geom, 'geoms', [geom]):
             if part.is_empty or not isinstance(part, shape):
                 continue
-            props = {'kind': kind, 'name': tags.get('name', ''), 'class': road or tags.get('man_made', '')}
+            # Keep driveway / parking-aisle tags so the street mesh can widen them.
+            road_class = tags.get('service') or road or tags.get('man_made') or tags.get('parking') or ''
+            props = {'kind': kind, 'name': tags.get('name', ''), 'class': road_class}
+            if tags.get('surface'):
+                props['surface'] = tags['surface']
             features.append(dict(type='Feature', properties=props, geometry=mapping(part)))
     buildings(features, bounds)
     collection = dict(type='FeatureCollection', name="Lion's Head", features=features,
@@ -182,9 +190,18 @@ def vectors():
         pixels = [(((lon+81.25)*78850+1500)*.8, ((44.99-lat)*111132+3000)*.8)
                   for lon, lat in (coords[0] if polygon else coords)]
         if polygon:
-            draw.polygon(pixels, (0, 0, 255 if kind == 'building' else 110))
+            if kind == 'parking':
+                # Red channel paints asphalt in the terrain shader; a little green
+                # marks painted stall fields so the ground can lighten the lines.
+                draw.polygon(pixels, (210, 48, 0))
+            else:
+                draw.polygon(pixels, (0, 0, 255 if kind == 'building' else 110))
         elif kind == 'street':
-            width = 4 if props['class'] == 'service' else 8 if props['name'] == 'Main Street' else 6
+            width = (
+                3 if props['class'] == 'driveway' else
+                4 if props['class'] in ('service', 'parking_aisle', 'alley') else
+                8 if props['name'] == 'Main Street' else 6
+            )
             draw.line(pixels, (255, 0, 0), width, joint='curve')
         elif kind == 'trail':
             draw.line(pixels, (0, 255, 0), 2, joint='curve')

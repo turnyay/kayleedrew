@@ -50,8 +50,12 @@ export class Interface {
       this.hud.innerHTML = "";
       return;
     }
-    const worn = new Set<string>([model.outfit.torso, model.outfit.outer, model.outfit.hat, model.outfit.glasses ? "glasses" : null, model.outfit.charm ? "phone-charm" : null].filter((id): id is string => Boolean(id)));
-    const list = model.tab === "clues" ? CLUES : WARDROBE;
+    const { torso, outer, pants, footwear, hat, glasses, charm } = model.outfit;
+    const worn = new Set<string | null>([torso, outer, pants, footwear, hat, glasses ? "glasses" : null, charm ? "phone-charm" : null]);
+    const scroll = this.hud.querySelector<HTMLElement>(`.items[data-tab="${model.tab}"]`)?.scrollLeft ?? 0;
+    const list = model.tab === "clues" ? CLUES : [...WARDROBE].sort(
+      (a, b) => Number(model.items.includes(b)) - Number(model.items.includes(a)),
+    );
     const buttons = list.map((id) => {
       const meta = ITEM_META[id];
       const owned = model.items.includes(id);
@@ -90,8 +94,9 @@ export class Interface {
           <button class="tab" type="button" data-act="clues" data-testid="tab-clues" aria-selected="${model.tab === "clues"}">Clues & Tools</button>
           <button class="tab" type="button" data-act="wear" data-testid="tab-wear" aria-selected="${model.tab === "wear"}">Wardrobe</button>
         </div>
-        <div class="items">${buttons}</div>
+        <div class="items" data-tab="${model.tab}">${buttons}</div>
       </section>`;
+    this.hud.querySelector<HTMLElement>(".items")!.scrollLeft = scroll;
     this.hud.querySelectorAll<HTMLButtonElement>("[data-act]").forEach((button) => {
       button.addEventListener("click", () => on.act?.(button.dataset.act));
     });

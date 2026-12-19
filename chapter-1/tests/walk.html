@@ -4,12 +4,14 @@
 <canvas width="320" height="200" hidden></canvas>
 <pre id="result">Checking landmark approaches…</pre>
 <script type="module">
+  import { Raycaster, Vector3 } from "three";
+  import { EMPTY_OUTFIT, RACK_ITEMS, equipItem, isWear, parseOutfit } from "../shared/protocol";
   import { PLACES, site } from "../src/game/geo";
   import { loadLandscape } from "../src/game/landscape";
   import { Paths } from "../src/game/paths";
   import { freshState } from "../src/game/state";
   import { World } from "../src/game/world";
-  import { CABIN, cabinWorld, cabinLocal, inRoom } from "../src/game/cottageLayout";
+  import { CABIN, DECK, DRIVE, FACADES, GARDEN_PATH, GRILL, PORCH, cabinWorld, cabinLocal, inRoom } from "../src/game/cottageLayout";
 
   // Dev-only browser check. Run the same movement substeps as the game without
   // rendering thousands of frames, or changing saves or multiplayer rooms.
@@ -64,24 +66,129 @@
   check(road.z > 14 && road.z < 20 && land.ground(shore.x, shore.z) < 1.5, "Road between porch and shore");
   check(!land.insideBuilding(CABIN.x, CABIN.z), "No duplicate building inside cottage");
   check(land.group.children.some(m => m.name === "Bruin Street limestone" && m.count > 100), "Rocky shore");
+  const shoreTiles = land.group.children.filter(m => m.name === "Harbour shoreline limestone");
+  check(shoreTiles.some(m => m.count && m.instanceMatrix.array[12] > 140), "Shore rocks reach the lighthouse");
+  check(world.scene.getObjectByName("Marina boats on trailers"), "Boats parked at the marina");
+  const life = world.streetLife;
+  const onBruin = cabinWorld(0, 17.5);
+  life.update(0, onBruin);
+  const passing = life.group.children.filter(m => m.visible && m.name === "Passing car");
+  const dogWalker = life.group.children.find(m => m.visible && m.name === "Dog walker");
+  const family = life.group.children.find(m => m.visible && m.name === "Family");
+  check(family?.children.length === 3, "Family walking on Bruin");
+  const start = dogWalker?.position.clone();
+  const before = passing.map(car => car.position.clone());
+  life.update(1, onBruin);
+  check(start && start.distanceTo(dogWalker.position) > 1, "Dog walker moves along the verge");
+  check(passing.some((car, i) => car.position.distanceTo(before[i]) > 4), "Traffic moves on Bruin");
+  const lane = cabinWorld(0, 18.69);
+  const approaching = passing.find(car => cabinLocal(car.position.x, car.position.z).z > 18);
+  for (let i = 1; i <= 100; i++) life.update(1 + i / 20, lane);
+  const stopped = approaching && cabinLocal(approaching.position.x, approaching.position.z);
+  check(stopped && stopped.x < -3 && stopped.x > -5, "Approaching driver yields to the player");
+  life.update(7, onBruin);
+  check(approaching && cabinLocal(approaching.position.x, approaching.position.z).x > 0, "Traffic resumes when lane clears");
+  function walkTo(x, z) {
+    const end = cabinWorld(x, z);
+    world.moveTo(end);
+    for (let i = 0; world.dest && i < 450; i++) world.integrate(0.02, true);
+    const p = cabinLocal(world.location.x, world.location.z);
+    check(Math.hypot(p.x - x, p.z - z) < 0.36, `Walk to ${x},${z} stopped at ${p.x.toFixed(2)},${p.z.toFixed(2)}`);
+  }
+  // A sightline from the garden should meet glass, not siding or plaster.
+  const windows = FACADES.filter((face) => face.window);
+  check(windows.length === 8 && world.room.visible && world.exterior.visible, "Furnished rooms visible outside");
+  for (const [side, z] of [[1, 1.35], [1, -4.75], [-1, -5.85]]) {
+    check(windows.some(({wall, window}) => wall.d > wall.w && Math.sign(wall.x) === side &&
+      Math.abs(window.center - z) < window.width / 2), `Bedroom side window at ${side},${z}`);
+  }
+  for (const { wall, side, window } of windows) {
+    const across = wall.w > wall.d;
+    const x = across ? window.center + 0.22 : wall.x;
+    const z = across ? wall.z : window.center + 0.22;
+    const a = cabinWorld(x + (across ? 0 : side), z + (across ? side : 0));
+    const b = cabinWorld(x, z);
+    const ray = new Raycaster(new Vector3(a.x, CABIN.y + 1.62, a.z), new Vector3(b.x - a.x, 0, b.z - a.z).normalize(), 0, 1.38);
+    const hits = ray.intersectObjects([world.room, world.exterior]);
+    check(hits.length && hits.every((hit) => hit.object.material.transparent), `Clear sight through window at ${x},${z}`);
+    check(!world.free(b.x, b.z), "Window remains solid for walking");
+  }
+  const garageFront = DRIVE.garageZ + DRIVE.garageHalfD;
+  for (const dx of [-1.5, 0, 1.5]) {
+    for (let z = garageFront; z < 18; z += 0.25) {
+      const p = cabinWorld(DRIVE.x + dx, z);
+      check(land.foot(p.x, p.z) === land.ground(p.x, p.z), `Drive height at ${dx},${z}`);
+    }
+  }
+  walkTo(DRIVE.x, 17.5);
+  walkTo(DRIVE.x, garageFront + 0.65);
+  const garage = cabinWorld(DRIVE.x, DRIVE.garageZ);
+  check(!world.free(garage.x, garage.z), "Detached garage blocks movement");
+  walkTo(DRIVE.x, GARDEN_PATH.z);
+  walkTo(GARDEN_PATH.x, GARDEN_PATH.z);
+  walkTo(GARDEN_PATH.x, -7.45);
+  walkTo(GRILL.x, -7.45);
+  check(land.foot(world.location.x, world.location.z) === CABIN.y + DECK.top, "Walk on the BBQ deck");
+  const grill = cabinWorld(GRILL.x, GRILL.z);
+  check(!world.free(grill.x, grill.z), "Cannot walk through the grill");
+  walkTo(GARDEN_PATH.x, -7.45);
+  walkTo(GARDEN_PATH.x, GARDEN_PATH.z);
+  walkTo(DRIVE.x, GARDEN_PATH.z);
+  walkTo(DRIVE.x, 17.5);
+  walkTo(0, 17.5);
+  walkTo(0, 6.4);
+  for (const x of [-2.6, 2.6, 0]) {
+    walkTo(x, 6.4);
+    check(Math.abs(land.foot(world.location.x, world.location.z) - CABIN.y - PORCH.top) < 0.001, "Walk on the front boards");
+  }
+  walkTo(0, 12);
+  world.arrive("cottage");
   for (const metres of [3, 8, 22]) {
     world.arrive("cottage");
-    const start = world.location;
     const end = cabinWorld(metres, road.z);
     world.moveTo(end);
-    world.integrate(0.02, true);
-    const speed = Math.hypot(world.location.x - start.x, world.location.z - start.z) / 0.02;
-    check(metres === 3 ? !world.running && speed < 6 : world.running && speed > 9, `Outdoor pace at ${metres}m`);
-    for (let i = 0; i < 300 && world.dest; i++) world.integrate(0.02, true);
+    // Pace eases walk→run→walk; track the peak mid-trip (short runs coast before a late sample).
+    let peak = 0;
+    let sawRun = false;
+    for (let i = 0; i < 50 && world.dest; i++) {
+      const a = world.location;
+      world.integrate(0.02, true);
+      peak = Math.max(peak, Math.hypot(world.location.x - a.x, world.location.z - a.z) / 0.02);
+      sawRun ||= world.running;
+    }
+    check(metres === 3 ? !sawRun && peak < 6.5 : sawRun && peak > 8, `Outdoor pace at ${metres}m`);
+    for (let i = 0; i < 400 && (world.dest || world.running); i++) world.integrate(0.02, true);
     check(!world.running && Math.hypot(world.location.x - end.x, world.location.z - end.z) < 0.36, "Stop at clicked point");
   }
   world.arrive("cottage");
   world.walkForward();
-  world.integrate(0.02, true);
+  for (let i = 0; i < 30 && !world.running; i++) world.integrate(0.02, true);
   check(world.running, "Run to the outdoor forward-button target");
+  world.halt();
+  world.arrive("cottage");
+  {
+    const goal = cabinWorld(40, cabinLocal(world.location.x, world.location.z).z);
+    world.follow(paths.route(world.location, goal));
+    let sawRun = false;
+    let peak = 0;
+    for (let i = 0; i < 80 && world.following; i++) {
+      const a = world.location;
+      world.integrate(0.02, true);
+      peak = Math.max(peak, Math.hypot(world.location.x - a.x, world.location.z - a.z) / 0.02);
+      sawRun ||= world.running;
+    }
+    check(sawRun && peak > 8, "Waypoint follow runs outdoors");
+  }
+  world.halt();
+  world.arrive("cottage");
+  world.walkForward();
+  for (let i = 0; i < 30 && !world.running; i++) world.integrate(0.02, true);
+  check(world.running, "Run resumes after follow halt");
   world.key(true, "KeyW");
   world.integrate(0.02, true);
-  check(!world.running && !world.dest, "Manual movement cancels automatic running");
+  check(!world.dest, "Manual movement cancels automatic running");
+  for (let i = 0; i < 40; i++) world.integrate(0.02, true);
+  check(!world.running, "Manual walk eases out of a run");
   world.halt();
   world.toggleView();
   check(world.streetView, "Optional first person");
@@ -131,12 +238,85 @@
   world.place(back.x, back.z, CABIN.yaw + Math.PI, true);
   forward();
   check(!world.inside && cabinLocal(world.location.x, world.location.z).z < -5, "Walk into garden");
-  for (const start of [world.location, porch, saved]) {
+  const garden = world.location;
+  world.arrive("cottage");
+  forward();
+  check(world.inside, "Enter from Bruin before testing the new wings");
+  const rooms = [];
+  for (const [hallX, doors] of [[7.05, [1.35, -4.75]], [-7.05, [-3.55, -5.85]]]) {
+    const side = Math.sign(hallX);
+    walkTo(hallX, 2.3);
+    if (side < 0) {
+      walkTo(-9.7, 1.1); // between the dining table and counter
+      rooms.push(world.location);
+      walkTo(-9.7, -0.95);
+      walkTo(hallX, -0.95);
+    }
+    for (const z of doors) {
+      walkTo(hallX, z);
+      // The rear doors are past the main room; reach them down the open halls.
+      if (z > -4.4) walkTo(side * 5, z);
+      walkTo(side * 9.15, z);
+      if (side > 0 && z > 0) {
+        walkTo(9.05, 0.22);
+        const state = freshState("Kaylee", "junior");
+        const remaining = new Set(RACK_ITEMS);
+        for (const id of RACK_ITEMS) {
+          const equipped = equipItem(EMPTY_OUTFIT, id);
+          check(isWear(id) && Object.values(equipped).includes(id) && parseOutfit(equipped), `Wear ${id}`);
+          check(!Object.values(equipItem(equipped, id)).some(Boolean), `Take off ${id}`);
+          state.outfit = equipItem(state.outfit, id);
+          world.setOutfit(state.outfit);
+          const hot = world.nearest();
+          const item = hot?.id.slice(7);
+          check(remaining.delete(item), `Reach a new rack item: ${hot?.id}`);
+          if (!hot) break;
+          state.items.push(item);
+          world.enter("cottage", "default", state, true);
+          check(!hot.mesh.visible, `Collected ${item} leaves the rack`);
+        }
+        check(!remaining.size && Object.values(state.outfit).filter(Boolean).length === 4, "Mix top, pants, shoes and hat");
+        world.setOutfit(EMPTY_OUTFIT);
+        walkTo(9.15, z);
+      }
+      if (z < -4.4) {
+        // Walk between the bed and dresser, then around the foot of the bed.
+        walkTo(side * 10.3, z);
+        walkTo(side * 8.5, z);
+        walkTo(side * 8.7, -7);
+        check(world.inside && land.foot(world.location.x, world.location.z) === CABIN.y + 0.02, "Level floor in rear extension");
+        walkTo(side * 8.7, z);
+      }
+      rooms.push(world.location);
+      advanceCamera();
+      check(world.inside && inRoom(world.camera.position.x, world.camera.position.z), `Indoor camera at ${hallX},${z}`);
+      check(world.camera.position.distanceTo(world.aim) > 0.35, "Wing camera has space behind player");
+      walkTo(hallX, z);
+    }
+    walkTo(hallX, 2.3);
+    walkTo(0, 2.3);
+  }
+  walkTo(6.05, 2.3);
+  walkTo(6.05, -0.94);
+  walkTo(3.87, -0.62);
+  walkTo(3.87, -3.1);
+  rooms.push(world.location);
+  for (const [x, z] of [[3.87, 0.38], [2.64, -1.92], [5.1, -1.92], [3.8, -4.05],
+    [7.95, -1.7], [-7.95, -4.7], [9, -1.7], [8.99, -1.27], [-9, -2.4], [10.25, 3.35],
+    [-10.25, -5.09], [-9, 3.12], [-9.47, 2.4], [-9.7, -1.91], [-10.92, -4.14]]) {
+    const p = cabinWorld(x, z);
+    check(!world.free(p.x, p.z), `Wall or furniture blocks movement at ${x},${z}`);
+    world.place(p.x, p.z, CABIN.yaw, true);
+    check(world.inside && world.free(world.location.x, world.location.z), "Restore old save clear of new walls and furniture");
+  }
+  const behindGrill = cabinWorld(GRILL.x, GRILL.z + 0.85);
+  for (const start of [garden, behindGrill, porch, saved, ...rooms]) {
     world.place(start.x, start.z, 0);
     const goal = site("main");
     world.follow(paths.route(start, goal));
     for (let i = 0; i < 20000 && world.following; i++) world.integrate(0.02, true);
-    check(Math.hypot(world.location.x - goal.x, world.location.z - goal.z) < 3, "Walk to town from " + JSON.stringify(start));
+    const end = cabinLocal(world.location.x, world.location.z);
+    check(Math.hypot(world.location.x - goal.x, world.location.z - goal.z) < 3, `Walk to town from ${JSON.stringify(start)} blocked at ${end.x},${end.z}`);
   }
   // Check every trunk in the overlapping part of two adjacent terrain cells.
   function trees(x, z) {

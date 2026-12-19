@@ -97,7 +97,7 @@ export class Soundscape {
 
   step(running = false): void {
     const now = performance.now();
-    if (now - this.stepAt < (running ? 215 : 320)) return;
+    if (now - this.stepAt < (running ? 245 : 320)) return;
     this.stepAt = now;
     this.blip(140 + Math.random() * 40, 0.05, 0.03);
   }

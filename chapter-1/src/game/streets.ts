@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { metres, type GeoCollection } from "./geo";
+import { cabinLocal } from "./cottageLayout";
 
 type Point = { x: number; z: number };
 type Edge = {
@@ -133,9 +134,8 @@ class Batch {
 }
 
 // Local +Z follows the street; +X points to its right on the plan.
-function frame(batch: Batch, origin: THREE.Vector3, edge: Edge, sign = 1, grade = 0) {
-  const dx = edge.dx * sign,
-    dz = edge.dz * sign;
+type Heading = Pick<Edge, "dx" | "dz">;
+function frame(batch: Batch, origin: THREE.Vector3, { dx, dz }: Heading, grade = 0) {
   const at = (x: number, y: number, z = 0) =>
     new V(origin.x + dz * x + dx * z, origin.y + y + grade * z, origin.z - dx * x + dz * z);
   function box(x: number, y: number, z: number, w: number, h: number, l: number, tint: number) {
@@ -157,8 +157,8 @@ function frame(batch: Batch, origin: THREE.Vector3, edge: Edge, sign = 1, grade 
   return { at, box };
 }
 
-function car(batch: Batch, base: THREE.Vector3, edge: Edge, side: number, grade: number, paint: number, wagon: boolean) {
-  const { at, box } = frame(batch, base, edge, side, grade);
+function car(batch: Batch, base: THREE.Vector3, heading: Heading, grade: number, paint: number, wagon: boolean) {
+  const { at, box } = frame(batch, base, heading, grade);
   // Faceted shoulder, inset window belt and sloping windscreen.
   const high = wagon ? 1.59 : 1.43,
     rear = wagon ? 1.73 : 1.02;
@@ -207,6 +207,13 @@ function car(batch: Batch, base: THREE.Vector3, edge: Edge, side: number, grade:
   }
 }
 
+/** Same body and wheel geometry as the parked cars. Headlights face local -Z. */
+export function roadCar(paint: number, wagon: boolean, material: THREE.Material) {
+  const body = new Batch();
+  car(body, new V(), { dx: 0, dz: 1 }, 0, paint, wagon);
+  return body.mesh(material);
+}
+
 export function buildStreets(group: THREE.Group, geo: GeoCollection, floor: (x: number, z: number) => number): void {
   const edges: Edge[] = [];
   const nodes = new Map<string, Edge[]>();
@@ -214,7 +221,16 @@ export function buildStreets(group: THREE.Group, geo: GeoCollection, floor: (x: 
     if (properties.kind !== "street" || geometry.type !== "LineString") continue;
     const points = geometry.coordinates.map(([lon, lat]) => metres(lon, lat));
     const name = properties.name || "";
-    const half = name === main ? 5 : properties.class === "service" ? 2.5 : 3.75;
+    const half =
+      name === main
+        ? 5
+        : properties.class === "driveway"
+          ? 1.7
+          : properties.class === "parking_aisle"
+            ? 2.15
+            : properties.class === "service" || properties.class === "alley"
+              ? 2.5
+              : 3.75;
     for (let i = 1; i < points.length; i++) {
       let a = points[i - 1],
         b = points[i];
@@ -275,7 +291,9 @@ export function buildStreets(group: THREE.Group, geo: GeoCollection, floor: (x: 
     }
     return gap;
   }
+  const cuts = new Map<Edge, { side: number; d: number; halfW: number }[]>();
   function pavement(e: Edge, side: number) {
+    const entrances = cuts.get(e)?.filter((cut) => cut.side === side) ?? [];
     const start = clearance(e, e.a, side),
       end = e.length - clearance(e, e.b, side);
     // Intersect offset lines at bends so consecutive slabs share a seam.
@@ -289,7 +307,11 @@ export function buildStreets(group: THREE.Group, geo: GeoCollection, floor: (x: 
     const count = Math.ceil((end - start + Math.abs(near - far) * (e.half + 1.6)) / 1.4);
     if (count <= 0) return;
     const row = (d: number) => {
-      const h = 0.055 + 0.09 * Math.min(1, start ? (d - start) / 1.4 : 1, end < e.length ? (end - d) / 1.4 : 1);
+      let h = 0.055 + 0.09 * Math.min(1, start ? (d - start) / 1.4 : 1, end < e.length ? (end - d) / 1.4 : 1);
+      for (const cut of entrances) {
+        const distance = Math.max(0, Math.abs(d - cut.d) - cut.halfW);
+        h = Math.min(h, 0.018 + distance * 0.1);
+      }
       const shift = near + ((far - near) * (d - start)) / (end - start);
       const p = (offset: number, height: number) => {
         const width = (e.half + offset) * side;
@@ -315,7 +337,6 @@ export function buildStreets(group: THREE.Group, geo: GeoCollection, floor: (x: 
     stripe(e, clearance(e, e.a, 0), e.length - clearance(e, e.b, 0), -0.067, 0.067, 0xf5bd47);
     if (e.b.z > 600) continue;
     for (const side of [-1, 1]) {
-      pavement(e, side);
       if (e.a.z < 180 || e.b.z > 470) continue;
       for (let d = 9; d < e.length - 8; d += 6.5) {
         stripe(e, d - 0.46, d + 0.46, side * 2.75, side * 2.84);
@@ -327,6 +348,31 @@ export function buildStreets(group: THREE.Group, geo: GeoCollection, floor: (x: 
     if (e.name === "Webster Street" && Math.min(e.a.x, e.b.x) > -460) {
       pavement(e, 1);
       pavement(e, -1);
+    }
+    // Driveways, parking aisles and service lanes as asphalt ribbons (Street View curb cuts).
+    if (e.half > 2.6) continue;
+    const asphalt = e.half <= 1.75 ? 0x6e695f : 0x2e3238;
+    const edgeTint = e.half <= 1.75 ? 0x8a8478 : 0x454a52;
+    const steps = Math.max(1, Math.ceil(e.length / 1.1));
+    for (let i = 0; i < steps; i++) {
+      const a = (e.length * i) / steps,
+        b = (e.length * (i + 1)) / steps;
+      const tile = batch(ground(e, a, 0, 0.04));
+      tile.quad(ground(e, a, -e.half, 0.04), ground(e, b, -e.half, 0.04), ground(e, b, e.half, 0.04), ground(e, a, e.half, 0.04), asphalt);
+      tile.quad(
+        ground(e, a, -e.half - 0.18, 0.03),
+        ground(e, b, -e.half - 0.18, 0.03),
+        ground(e, b, -e.half, 0.04),
+        ground(e, a, -e.half, 0.04),
+        edgeTint,
+      );
+      tile.quad(
+        ground(e, a, e.half, 0.04),
+        ground(e, b, e.half, 0.04),
+        ground(e, b, e.half + 0.18, 0.03),
+        ground(e, a, e.half + 0.18, 0.03),
+        edgeTint,
+      );
     }
   }
   for (const [id, roads] of nodes) {
@@ -342,7 +388,7 @@ export function buildStreets(group: THREE.Group, geo: GeoCollection, floor: (x: 
     tile.rod(base.clone().add(new V(0, -0.1, 0)), base.clone().add(new V(0, 2.98, 0)), 0.046, steel);
     for (const road of [e, branch]) {
       const y = road === e ? 2.81 : 2.49;
-      const { at, box } = frame(tile, base, { ...road, dx: -road.dz, dz: road.dx });
+      const { at, box } = frame(tile, base, { dx: -road.dz, dz: road.dx });
       box(0, y, 0, 1.51, 0.294, 0.045, steel);
       for (const s of [-1, 1]) {
         tile.quad(
@@ -382,12 +428,66 @@ export function buildStreets(group: THREE.Group, geo: GeoCollection, floor: (x: 
       a = b;
     }
   }
+  // Building centres for driveway reach (cottage aprons on Bruin, shop lots on Main).
+  const buildings: Point[] = [];
+  for (const { properties, geometry } of geo.features) {
+    if (properties.kind !== "building" || geometry.type !== "Polygon") continue;
+    const ring = geometry.coordinates[0].map(([lon, lat]) => metres(lon, lat));
+    if (ring.length < 3) continue;
+    buildings.push({
+      x: ring.reduce((s, p) => s + p.x, 0) / ring.length,
+      z: ring.reduce((s, p) => s + p.z, 0) / ring.length,
+    });
+  }
+  // A single quad across a driveway bridges dips in the survey. Sample both
+  // directions, including the apron, so the surface stays just above the lawn.
+  function drivewayPatch(e: Edge, d: number, halfW: number, from: number, to: number, tint: number) {
+    const lift = 0.022;
+    const tile = batch(ground(e, d, (from + to) / 2, lift));
+    const cols = Math.ceil(2 * halfW / 0.75);
+    const rows = Math.ceil(Math.abs(to - from) / 0.75);
+    let prev: THREE.Vector3[] = [];
+    for (let row = 0; row <= rows; row++) {
+      const across = from + (to - from) * row / rows;
+      const next = [];
+      for (let col = 0; col <= cols; col++) {
+        next.push(ground(e, d + halfW * (2 * col / cols - 1), across, lift));
+        if (col && row) tile.quad(prev[col - 1], prev[col], next[col], next[col - 1], tint);
+      }
+      prev = next;
+    }
+  }
+
+  function curbCut(e: Edge, d: number, side: number, depth: number, halfW: number, gravel: boolean) {
+    // Meet the visible pavement: Bruin's shader lane is ~1.8 m half-width; Main has a sidewalk.
+    const curb = e.name === main ? e.half + 1.55 : e.name === "Bruin Street" ? 1.85 : e.half + 0.1;
+    drivewayPatch(e, d, halfW, side * (curb + 0.95), side * (curb + depth), gravel ? 0xb4aa98 : 0x454a52);
+    drivewayPatch(e, d, halfW + 0.3, side * (curb - 0.12), side * (curb + 0.95), 0xc4c0b4);
+    if (e.name === main) {
+      if (!cuts.has(e)) cuts.set(e, []);
+      cuts.get(e)!.push({ side, d, halfW });
+    }
+    return { curb };
+  }
+  function parkInDrive(e: Edge, d: number, side: number, offset: number, paint: number, wagon: boolean) {
+    // The driveway runs along the normal to the street, nose toward the curb.
+    const heading = { dx: side * e.dz, dz: -side * e.dx };
+    const base = ground(e, d, side * offset, 0.03);
+    const front = ground(e, d, side * (offset - 1.39), 0.03);
+    const rear = ground(e, d, side * (offset + 1.39), 0.03);
+    base.y = (front.y + rear.y) / 2;
+    car(batch(base), base, heading, (rear.y - front.y) / 2.78, paint, wagon);
+  }
+  const bruinPaint = [0x9e3631, 0xd2d5ca, 0x344657, 0x425954, 0x554f4c, 0x375977, 0xa3afb5];
   let previous: THREE.Vector3[] = [];
-  for (const e of edges.filter(e => e.name === "Bruin Street")) {
+  let bruinCar = 0;
+  for (const e of edges.filter((r) => r.name === "Bruin Street")) {
     const shore = e.dz < 0 ? -1 : 1;
+    const inland = -shore;
     for (let d = 12; d < e.length; d += 34) {
       const base = ground(e, d, 3.48 * shore, 0);
-      const tile = batch(base), { at, box } = frame(tile, base, e);
+      const tile = batch(base),
+        { at, box } = frame(tile, base, e);
       tile.rod(at(0, -0.3), at(0, 7.95), 0.13, 0x786755, 8);
       box(0, 7.62, 0, 1.43, 0.11, 0.12, 0x695440);
       previous = [-0.56, 0.56, 0].map((x, i) => {
@@ -398,12 +498,29 @@ export function buildStreets(group: THREE.Group, geo: GeoCollection, floor: (x: 
         return end;
       });
     }
-    if (e.length > 120) {
-      for (const [d, paint] of [[68, 0x9e3631], [92, 0xd2d5ca], [121, 0x344657]]) {
-        const base = ground(e, d, -5.1 * shore, 0.03);
-        const grade = (ground(e, d + 1.4, -5.1 * shore, 0).y - ground(e, d - 1.4, -5.1 * shore, 0).y) / 2.8;
-        car(batch(base), base, e, 1, grade, paint, d !== 121);
+    // Driveway every ~13 m on the inland cottage side (OSM rarely maps these).
+    // Kaylee's cottage gets a dedicated right-hand drive + garage instead.
+    for (let d = 7; d < e.length - 4; d += 13) {
+      const cx = e.a.x + e.dx * d,
+        cz = e.a.z + e.dz * d;
+      const nearCabin = cabinLocal(cx, cz);
+      if (Math.abs(nearCabin.x) < 28 && nearCabin.z > -16 && nearCabin.z < 28) continue;
+      let depth = 9;
+      for (const b of buildings) {
+        const along = (b.x - cx) * e.dx + (b.z - cz) * e.dz;
+        const across = (b.x - cx) * e.dz - (b.z - cz) * e.dx;
+        if (Math.abs(along) < 9 && across * inland > 3.5 && across * inland < 26) {
+          depth = Math.min(17, Math.max(7, across * inland - 2));
+          break;
+        }
       }
+      const halfW = 1.65 + (bruinCar % 3) * 0.14;
+      const { curb } = curbCut(e, d, inland, depth, halfW, true);
+      // Parked car on the outer half of the drive, as on Bruin Street View.
+      if (bruinCar % 2 === 0) {
+        parkInDrive(e, d, inland, curb + Math.min(depth - 2.4, 5.8), bruinPaint[bruinCar % bruinPaint.length], bruinCar % 3 !== 1);
+      }
+      bruinCar++;
     }
   }
   previous = [];
@@ -449,17 +566,96 @@ export function buildStreets(group: THREE.Group, geo: GeoCollection, floor: (x: 
     [343, 1, 0x9d3531, true],
     [386, -1, 0x375977, false],
     [410, 1, 0xd4d4ca, false],
+    [453, 1, 0x8a9094, false],
     [493, -1, 0x554f4c, true],
+    [520, -1, 0x3d5a4a, true],
   ] as const) {
     const station = along(z);
     if (!station) continue;
     const { e, d } = station;
-    const contact = (s: number) => ground(e, d + s * side, 3.79 * side, 0.025);
-    const base = contact(0),
-      a = contact(-1.39),
-      b = contact(1.39);
-    base.y = (a.y + b.y) / 2;
-    car(batch(base), base, e, side, (b.y - a.y) / 2.78, paint, wagon);
+    // Longer asphalt apron from the curb toward the shopfronts (Street View).
+    const { curb } = curbCut(e, d, side, 10.5, 2.35, false);
+    parkInDrive(e, d, side, curb + 4.6, paint, wagon);
+  }
+  // Shopfront lots: gravel/asphalt yards between Main Street and nearby buildings.
+  for (const e of avenue) {
+    if (Math.min(e.a.z, e.b.z) > 540 || Math.max(e.a.z, e.b.z) < 140) continue;
+    for (const side of [-1, 1] as const) {
+      for (let d = 8; d < e.length - 6; d += 11) {
+        const cx = e.a.x + e.dx * d,
+          cz = e.a.z + e.dz * d;
+        let depth = 0;
+        for (const b of buildings) {
+          const along = (b.x - cx) * e.dx + (b.z - cz) * e.dz;
+          const across = (b.x - cx) * e.dz - (b.z - cz) * e.dx;
+          if (Math.abs(along) < 14 && across * side > 5.5 && across * side < 32) {
+            depth = Math.max(depth, Math.min(15, across * side - 1.8));
+          }
+        }
+        if (depth < 4.8) continue;
+        curbCut(e, d, side, depth, 2.55 + (Math.floor(d) % 4) * 0.2, depth > 8.5);
+      }
+    }
+  }
+  // Pour the sidewalk after locating the drives so it slopes down at each one.
+  for (const e of avenue) {
+    if (e.b.z <= 600) for (const side of [-1, 1]) pavement(e, side);
+  }
+  // Mapped parking lots: raised asphalt with clear stall stripes.
+  for (const { properties, geometry } of geo.features) {
+    if (properties.kind !== "parking" || geometry.type !== "Polygon") continue;
+    const ring = geometry.coordinates[0].map(([lon, lat]) => metres(lon, lat));
+    if (ring.length < 3) continue;
+    const xs = ring.map((p) => p.x),
+      zs = ring.map((p) => p.z);
+    const cx = (Math.min(...xs) + Math.max(...xs)) / 2,
+      cz = (Math.min(...zs) + Math.max(...zs)) / 2;
+    // The marina's sloping lot and trailer bays are painted on the terrain.
+    if (Math.hypot(cx - 7.4, cz + 122.3) < 2) continue;
+    const tile = batch({ x: cx, z: cz });
+    const gravel = properties.surface === "gravel" || /gravel/i.test(properties.name || "");
+    const asphalt = gravel ? 0x7a7366 : 0x353940;
+    const line = gravel ? 0xe8e0d0 : 0xf2f0e6;
+    const lift = 0.07;
+    const tris = THREE.ShapeUtils.triangulateShape(
+      ring.map((p) => new THREE.Vector2(p.x, p.z)),
+      [],
+    );
+    for (const tri of tris) {
+      const a = ring[tri[0]],
+        b = ring[tri[1]],
+        c = ring[tri[2]];
+      const pa = new V(a.x, floor(a.x, a.z) + lift, a.z),
+        pb = new V(b.x, floor(b.x, b.z) + lift, b.z),
+        pc = new V(c.x, floor(c.x, c.z) + lift, c.z);
+      // Double-sided material: both windings of the triangle stay visible.
+      tile.quad(pa, pb, pc, pb.clone(), asphalt);
+    }
+    const spanX = Math.max(...xs) - Math.min(...xs),
+      spanZ = Math.max(...zs) - Math.min(...zs);
+    const alongX = spanX >= spanZ;
+    const min = alongX ? Math.min(...xs) : Math.min(...zs),
+      max = alongX ? Math.max(...xs) : Math.max(...zs);
+    const crossMin = alongX ? Math.min(...zs) : Math.min(...xs),
+      crossMax = alongX ? Math.max(...zs) : Math.max(...xs);
+    const depth = crossMax - crossMin;
+    if (depth < 4.5 || max - min < 6) continue;
+    for (let t = min + 2.2; t < max - 1; t += 2.45) {
+      for (const bay of [0.1, 0.52]) {
+        const c0 = crossMin + depth * bay,
+          c1 = crossMin + depth * Math.min(0.98, bay + 0.34);
+        const p = (u: number, v: number) =>
+          alongX ? new V(u, floor(u, v) + lift + 0.02, v) : new V(v, floor(v, u) + lift + 0.02, u);
+        tile.quad(p(t - 0.06, c0), p(t + 0.06, c0), p(t + 0.06, c1), p(t - 0.06, c1), line);
+      }
+    }
+  }
+  // Short concrete tongues where driveways meet the county roads.
+  for (const e of edges.filter((r) => r.half <= 1.85)) {
+    for (const end of [0, e.length]) {
+      const d = end === 0 ? 0.4 : e.length - 0.4;
+      drivewayPatch(e, d, 1.1, -1.7, 1.7, 0x9a9890);
+    }
   }
   const material = new THREE.MeshLambertMaterial({ map, vertexColors: true, side: THREE.DoubleSide });
   for (const tile of batches.values()) group.add(tile.mesh(material));

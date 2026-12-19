@@ -24,6 +24,20 @@ function paint(key: string, width: number, height: number, draw: (ctx: CanvasRen
 }
 
 export const TEX = {
+  sailor: () =>
+    paint("sailor", 16, 256, (ctx) => {
+      ctx.fillStyle = "#fff2cf";
+      ctx.fillRect(0, 0, 16, 256);
+      ctx.fillStyle = "#234573";
+      for (let y = 0; y < 256; y += 32) ctx.fillRect(0, y, 16, 15);
+    }),
+  corduroy: () =>
+    paint("corduroy", 128, 16, (ctx) => {
+      ctx.fillStyle = "#984978";
+      ctx.fillRect(0, 0, 128, 16);
+      ctx.fillStyle = "#73355c";
+      for (let x = 0; x < 128; x += 4) ctx.fillRect(x, 0, 1, 16);
+    }),
   wood: () =>
     paint("wood", 256, 256, (ctx) => {
       ctx.fillStyle = "#8d5b34";

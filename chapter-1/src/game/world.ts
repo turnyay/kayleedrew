@@ -1,12 +1,32 @@
 import * as THREE from "three";
-import type { ItemId, Outfit, ZoneId } from "../../shared/protocol";
-import { animateWalk, applyOutfit, createAvatar, createLocal, type AvatarRig } from "./avatar";
-import { CABIN, COTTAGE_PROPS, DOORS, cabinLocal, cabinWorld, inRoom, type Door } from "./cottageLayout";
+import { RACK_ITEMS, type ItemId, type Outfit, type RackItem, type ZoneId } from "../../shared/protocol";
+import { animateWalk, applyOutfit, createAvatar, createLocal, rackItem, type AvatarRig } from "./avatar";
+import { ITEM_META } from "./content";
+import {
+  CABIN,
+  COTTAGE_PROPS,
+  DECK,
+  DOORS,
+  DRIVE,
+  LOT_RADIUS,
+  RACK,
+  WING,
+  atGrill,
+  cabinLocal,
+  cabinWorld,
+  inCottageShell,
+  inRoom,
+  indoorWalk,
+  insideWalls,
+  onCottageFloor,
+  type Door,
+} from "./cottageLayout";
 import { TEX, matte } from "./textures";
 import { site, type Site } from "./geo";
 import { PADS, LAKE, LIMITS, type Landscape } from "./landscape";
 import type { Point } from "./paths";
 import { buildHarbour } from "./harbour";
+import { StreetLife } from "./streetLife";
 import { cottageExterior, cottageItem, cottagePorches, dressCottage, dressTown } from "./interiors";
 import { Wilds } from "./wilds";
 import { SKY_FRAG, SKY_VERT, WATER_FRAG, WATER_VERT, noiseTile } from "./atmosphere";
@@ -91,8 +111,15 @@ export class World {
   following = false;
   private keys = new Set<string>();
   private clock = 0;
+  private readonly streetLife: StreetLife;
   private moving = false;
   private strideClock = 0;
+  /** Continuous gait phase — advanced at a blended walk/run rate so transitions don't pop. */
+  private stridePhase = 0;
+  /** 0 idle → 1 full walk/run cycle; eased so starts and stops aren't snaps. */
+  private gait = 0;
+  /** 0 walk → 1 sprint; eased up from a walk and down before a stop. */
+  private runBlend = 0;
   running = false;
   private time: "day" | "night" = "day";
   private pointers = new Map<number, { x: number; y: number }>();
@@ -118,11 +145,6 @@ export class World {
   private snow: THREE.Points;
   private snowCelebrate = false;
   private beam: { light: THREE.SpotLight; target: THREE.Object3D; pivot: THREE.Object3D; power: number } | null = null;
-  private mirrorRT: THREE.WebGLRenderTarget | null = null;
-  private mirrorCam: THREE.PerspectiveCamera | null = null;
-  private mirrorMesh: THREE.Mesh | null = null;
-  private mirrorDirty = true;
-  private mirrorTime = -1;
   private readonly scratch = new THREE.Vector3();
   private readonly aim = new THREE.Vector3();
   private art: {
@@ -145,7 +167,8 @@ export class World {
     this.renderer.toneMappingExposure = 1.05;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.setClearColor("#e7c49a");
-    this.scene.add(land.group, this.sites);
+    this.streetLife = new StreetLife((x, z) => land.ground(x, z));
+    this.scene.add(land.group, this.sites, this.streetLife.group);
     const water = new THREE.Mesh(
       new THREE.PlaneGeometry(24000, 24000, 48, 48),
       new THREE.ShaderMaterial({
@@ -245,7 +268,6 @@ export class World {
 
   setOutfit(outfit: Outfit): void {
     applyOutfit(this.rig, outfit);
-    this.mirrorDirty = true;
     this.sun.shadow.needsUpdate = true;
   }
 
@@ -321,6 +343,13 @@ export class World {
 
   place(x: number, z: number, yaw: number, restoreView = false): void {
     if (restoreView) this.lookYaw = yaw - Math.PI;
+    // A save from the old floor plan can now be inside a partition or dresser.
+    const local = cabinLocal(x, z);
+    if (onCottageFloor(local.x, local.z) && !indoorWalk(local.x, local.z)) {
+      const entry = cabinWorld(0, 2.3);
+      this.relocate(entry.x, entry.z, yaw, false);
+      return;
+    }
     this.relocate(x, z, yaw, false);
   }
 
@@ -375,7 +404,10 @@ export class World {
 
   follow(points: Point[]) {
     this.halt();
-    this.route = [...points];
+    // Same outdoor run latch as a click: ease walk→run across the whole route.
+    const end = points[points.length - 1];
+    const run = !this.indoor && !!end && Math.hypot(end.x - this.px, end.z - this.pz) >= RUN_DISTANCE;
+    this.route = points.map((p) => ({ x: p.x, z: p.z, run }));
     this.dest = this.route.shift() ?? null;
     this.following = !!this.dest;
     this.lookPitch = this.streetView ? 0.055 : 0.22;
@@ -389,6 +421,7 @@ export class World {
   halt(): void {
     this.dest = null;
     this.running = this.moving = false;
+    this.gait = this.runBlend = 0;
     this.following = false;
     this.route = [];
     this.keys.clear();
@@ -431,19 +464,22 @@ export class World {
       this.stage(PADS.cottage, () => {
         this.exterior = this.zoneGroup;
         cottageExterior(this.exterior, this.time === "night");
-        this.flowers(36, { minX: -6, maxX: 6, minZ: -5.85, maxZ: -5.24 }, (x) => Math.abs(x + 2.4) < 1.8);
+        this.flowers(24, { minX: -6, maxX: 6, minZ: -5.85, maxZ: -5.24 }, (x) => Math.abs(x - DECK.x) < DECK.halfW + 0.2);
         this.flowers(60, { minX: -6.3, maxX: 6.3, minZ: 8.4, maxZ: 9.2 }, (x) => Math.abs(x) < 1.9);
       });
       this.stage(PADS.cottage, () => {
         cottagePorches(this.zoneGroup, this.time === "night");
         // Keep the view through the front windows even when the shell is hidden.
+        // Trees stay on the cottage/lawn side of Bruin only — the bay verge is open limestone.
         for (const [x, z, scale] of [
-          [-47, 30, 1], [-25, 30.5, 1.08], [-10, 30, 0.86], [13, 30.5, 1.06], [37, 29, 0.96],
-          [-32, 4, 1.2], [-10.4, 4.5, 1.13], [10.9, 5.2, 1.16], [7.5, -9.3, 1.3], [-9.6, -8.6, 1],
+          [-32, 4, 1.2], [-12.8, 6.6, 1.13], [6.1, 9.8, 1], [-13.8, WING.rear - 5, 1],
         ]) this.maple(x, z, scale);
+        this.buildGarage();
         for (let i = -100; i < 100; i++) {
           const x = i * 0.53;
           if (Math.abs(x) < 3 || Math.abs(x + 19) < 2.5) continue;
+          // Keep the right-hand driveway clear of the shore hedge.
+          if (x > 10.5 && x < 16) continue;
           const z = 20.65 - Math.max(0, x - 24.5) * 0.108;
           this.wild.hedge(x, this.localY(x, z), z);
         }
@@ -470,7 +506,7 @@ export class World {
       this.stage(PADS.cave, () => this.buildTrail(state));
       this.stage(PADS.lookout, () => this.buildLookout(state));
       const harbour = new THREE.Group();
-      buildHarbour(harbour, this.land.geo, this.time === "night");
+      buildHarbour(harbour, this.land.geo, this.time === "night", (x, z) => this.land.ground(x, z));
       this.sites.add(harbour);
       this.staged = state.time;
     }
@@ -549,9 +585,10 @@ export class World {
       this.renderer.domElement.animate([{ opacity: 0.18 }, { opacity: 1 }], { duration: 265, easing: "ease-out" });
     }
     this.land.update(this.px, this.pz, this.skyUniforms.uTime, this.time === "day");
+    this.streetLife.update(this.clock, { x: this.px, z: this.pz });
     this.skyUniforms.uTime.value = this.clock;
     for (const group of this.sites.children) {
-      if (group === this.room || group === this.exterior) continue;
+      if (group === this.exterior && this.indoor) continue;
       group.visible =
         !group.position.lengthSq() || (group.position.x - this.px) ** 2 + (group.position.z - this.pz) ** 2 < 220 ** 2;
     }
@@ -560,8 +597,8 @@ export class World {
     this.player.position.set(this.px, gy, this.pz);
     this.player.rotation.y = this.face;
     this.uvLight.position.set(this.px, gy + 1.3, this.pz);
-    animateWalk(this.rig, this.moving, this.strideClock, this.running);
-    if (this.partner.visible) animateWalk(this.partnerRig, true, this.clock + 1);
+    animateWalk(this.rig, this.gait, this.stridePhase, this.runBlend, this.clock);
+    if (this.partner.visible) animateWalk(this.partnerRig, 1, this.clock * 8 + 1, 0, this.clock);
     this.updateCamera();
     this.updateShadows();
     this.updateBeam();
@@ -570,7 +607,6 @@ export class World {
       this.stars.rotation.y = this.clock * 0.004;
       this.starBright.rotation.y = this.clock * 0.004;
     }
-    this.renderMirror();
     this.player.visible =
       (!this.streetView || this.attract) && Math.hypot(this.camera.position.x - this.px, this.camera.position.z - this.pz) > 0.55;
     this.renderer.render(this.scene, this.camera);
@@ -588,7 +624,8 @@ export class World {
     if (this.attract) this.lookYaw = 2.07 + 0.13 * Math.sin(this.clock * 0.095);
     let arrived: string | undefined;
     const startX = this.px, startZ = this.pz;
-    this.running = false;
+    let wantRun = 0;
+    let wantMove = false;
     if (allowMove) {
       const sprint = !this.indoor && (this.keys.has("ShiftLeft") || this.keys.has("ShiftRight"));
       const walk = this.indoor ? 2.6 : this.streetView ? 3.65 : 5.4;
@@ -618,11 +655,11 @@ export class World {
         this.dest = null;
         this.following = false;
         this.route.length = 0;
-        const len = Math.hypot(mx, mz) || 1;
-        this.running = sprint;
-        const speed = (sprint ? 10 : walk) * dt;
+        wantRun = sprint ? 1 : 0;
+        wantMove = true;
+        const speed = THREE.MathUtils.lerp(walk, 10, this.runBlend) * dt;
         this.face = Math.atan2(mx, mz);
-        this.step((mx / len) * speed, (mz / len) * speed);
+        this.takeSteps(mx, mz, speed);
       } else if (this.dest) {
         const dx = this.dest.x - this.px;
         const dz = this.dest.z - this.pz;
@@ -634,29 +671,68 @@ export class World {
           : this.dest.id
             ? reach
             : this.following && this.route.length === 0 ? 2.25 : 0.35;
-        if (len < stop) {
+        // Only ease down on the final leg — keep the run through intermediate waypoints.
+        const finalLeg = this.route.length === 0;
+        const settle = this.dest.run && !this.indoor && finalLeg ? 0.55 : 0;
+        // settle === 0 means arrive immediately (walks + mid-route run legs).
+        if (len < stop && (!settle || this.runBlend <= settle)) {
           arrived = this.dest.id;
           this.dest = this.route.shift() ?? null;
           if (!this.dest) this.following = false;
+        } else if (len < stop && this.dest.run && !this.indoor && finalLeg) {
+          // Coast the last metres as a walk while runBlend falls away.
+          wantMove = true;
+          wantRun = 0;
+          this.face = Math.atan2(dx, dz);
+          const top = this.following ? 8.6 : 10;
+          const speed = THREE.MathUtils.lerp(walk, top, this.runBlend) * dt;
+          if (len > 0.02) this.takeSteps(dx, dz, Math.min(speed, len));
         } else {
           this.face = Math.atan2(dx, dz);
           if (this.following) {
             const angle = this.face + Math.PI - this.lookYaw;
             this.lookYaw += Math.atan2(Math.sin(angle), Math.cos(angle)) * Math.min(1, dt * 5);
           }
-          // Ease down to a walk before doors, pickups and the final footstep.
-          const run = this.dest.run && !this.indoor ? THREE.MathUtils.smoothstep(len - stop, 0.3, 1.8) : 0;
-          this.running = sprint || run > 0.5;
-          const pace = this.following && !this.indoor ? 6 : walk;
-          const speed = (sprint ? 10 : THREE.MathUtils.lerp(pace, 10, run)) * dt;
-          this.step((dx / len) * speed, (dz / len) * speed);
-          if (Math.hypot(this.px - startX, this.pz - startZ) < speed * 0.015) this.halt();
+          // Ramp intent with distance on the last leg; hold a full run between waypoints.
+          // Ease off before the lookout ledge — run steps clip the cliff volume at 32ms.
+          const nearBluff = Math.hypot(this.px - PADS.lookout.x, this.pz - PADS.lookout.z) < 32;
+          wantRun =
+            nearBluff
+              ? 0
+              : sprint || (this.dest.run && !this.indoor && !finalLeg)
+                ? 1
+                : !this.dest.run || this.indoor
+                  ? 0
+                  : THREE.MathUtils.smoothstep(len - stop, 1.2, 5.5);
+          wantMove = true;
+          // Follow routes cut corners less wildly than a free click-sprint.
+          const top = this.following ? 8.6 : 10;
+          const speed = THREE.MathUtils.lerp(walk, top, this.runBlend) * dt;
+          this.takeSteps(dx, dz, Math.min(speed, len));
+          if (Math.hypot(this.px - startX, this.pz - startZ) < Math.min(speed, walk * dt) * 0.015) this.halt();
         }
       }
     }
     this.moving = roomTarget === Number(this.indoor) && (this.px !== startX || this.pz !== startZ);
-    this.running &&= this.moving;
-    this.strideClock += dt * (this.running ? 1.65 : 1);
+    wantMove = wantMove && roomTarget === Number(this.indoor);
+    // Ease gait/run independently so walk→run→walk→idle reads as one continuous change.
+    this.gait = THREE.MathUtils.damp(this.gait, wantMove || this.moving ? 1 : 0, wantMove ? 5.5 : 3.8, dt);
+    this.runBlend = THREE.MathUtils.damp(
+      this.runBlend,
+      wantMove ? wantRun : 0,
+      // Continuous phase absorbs cadence change; keep the style ramp smooth but responsive.
+      wantRun > this.runBlend ? 2.6 : 3.4,
+      dt,
+    );
+    if (this.gait < 0.01) this.gait = 0;
+    if (this.runBlend < 0.01) this.runBlend = 0;
+    this.running = this.runBlend > 0.55;
+    this.strideClock += dt;
+    // Advance phase at the current blended cadence — never retarget `phase = t * rate`,
+    // or a walk→run crossfade jumps half a cycle and the legs hitch.
+    if (this.gait > 0.001) {
+      this.stridePhase += dt * THREE.MathUtils.lerp(8, 11.2, this.runBlend);
+    }
     const hazard = allowMove ? this.hazardAt(this.px, this.pz) : null;
     return { hazard, arrived };
   }
@@ -779,6 +855,15 @@ export class World {
     return points;
   }
 
+  /** Split long run steps so collision and slopes match walk-sized probes. */
+  private takeSteps(dx: number, dz: number, distance: number): void {
+    const span = Math.hypot(dx, dz) || 1;
+    const parts = Math.max(1, Math.ceil(distance / 0.11));
+    const ux = (dx / span) * (distance / parts);
+    const uz = (dz / span) * (distance / parts);
+    for (let i = 0; i < parts; i++) this.step(ux, uz);
+  }
+
   private step(dx: number, dz: number): void {
     const nx = this.px + dx;
     const nz = this.pz + dz;
@@ -804,12 +889,13 @@ export class World {
 
   private free(x: number, z: number): boolean {
     if (x < LIMITS.minX || x > LIMITS.maxX || z < LIMITS.minZ || z > LIMITS.maxZ) return false;
-    if (this.indoor || (Math.abs(x - CABIN.x) < 12 && Math.abs(z - CABIN.z) < 12)) {
+    if (this.indoor || Math.hypot(x - CABIN.x, z - CABIN.z) < LOT_RADIUS) {
       const p = cabinLocal(x, z);
       if (this.indoor) {
-        if (Math.abs(p.x) > 5.69 || Math.abs(p.z) > 4.31) return false;
-        if (Math.abs(p.x) > 1.64 && Math.abs(p.x) < 5.62 && p.z > 3.33) return false;
-      } else if (Math.abs(p.x) < 6.52 && Math.abs(p.z) < 5.08) return false;
+        if (!indoorWalk(p.x, p.z)) return false;
+      } else if (inCottageShell(p.x, p.z) || atGrill(p.x, p.z)) {
+        return false;
+      }
     }
     const floor = this.foot(x, z);
     const rise = floor - this.foot(this.px, this.pz);
@@ -819,6 +905,11 @@ export class World {
 
   private available(h: Hotspot) {
     if (!h.mesh.visible) return false;
+    if (h.mesh.userData.onRack) {
+      // Don't offer a pickup through the bedroom divider or from the hall.
+      const p = cabinLocal(this.px, this.pz);
+      return this.indoor && p.x > 7.95 && p.z > WING.center;
+    }
     if (h.id.startsWith("door:")) {
       if (this.indoor) return true;
       const local = cabinLocal(this.px, this.pz);
@@ -829,10 +920,11 @@ export class World {
 
   private setRoom(inside: boolean) {
     this.indoor = inside;
-    this.room.visible = inside;
+    // Furniture and window frames are visible from the yard as well. Only
+    // indoor movement, picking and interactions depend on crossing the door.
+    this.room.visible = true;
     this.exterior.visible = !inside;
     this.sun.shadow.needsUpdate = true;
-    this.mirrorDirty = true;
   }
 
   crossDoor(key: Door) {
@@ -882,13 +974,13 @@ export class World {
       );
       cam.y = Math.max(cam.y, this.foot(cam.x, cam.z) + 0.85);
       // A follow camera must stop at the first wall, from either side.
-      if (this.indoor || Math.hypot(this.px - CABIN.x, this.pz - CABIN.z) < 25) {
+      if (this.indoor || Math.hypot(this.px - CABIN.x, this.pz - CABIN.z) < LOT_RADIUS + distance + shoulder) {
         for (let i = 1; i <= 64; i++) {
           const t = i / 64;
           const p = cabinLocal(this.px + (cam.x - this.px) * t, this.pz + (cam.z - this.pz) * t);
           const blocked = this.indoor
-            ? Math.abs(p.x) > 5.8 || Math.abs(p.z) > 4.3 || (cam.y - aimY) * t > 1.35
-            : Math.abs(p.x) < 6.6 && Math.abs(p.z) < 5.15;
+            ? !insideWalls(p.x, p.z, 0.16) || (cam.y - aimY) * t > 1.35
+            : inCottageShell(p.x, p.z);
           if (blocked) {
             cam.lerp(this.aim, 1 - (i - 1) / 64);
             break;
@@ -957,32 +1049,8 @@ export class World {
     attr.needsUpdate = true;
   }
 
-  private renderMirror(): void {
-    if (!this.indoor || !this.mirrorMesh || !this.mirrorCam || !this.mirrorRT) return;
-    // A shadow pass into this small target corrupts the directional shadow map and paints a dark disk over the scene.
-    if (Math.hypot(this.px - PADS.cottage.x, this.pz - PADS.cottage.z) > 11) return;
-    if (!this.mirrorDirty && this.clock - this.mirrorTime < (this.moving || this.partner.visible ? 0.1 : 0.5)) return;
-    this.mirrorDirty = false;
-    this.mirrorTime = this.clock;
-    const shadows = this.renderer.shadowMap.enabled;
-    this.renderer.shadowMap.enabled = false;
-    this.mirrorMesh.visible = false;
-    try {
-      this.mirrorMesh.parent!.localToWorld(this.mirrorCam.position.set(3.8, 1.5, -3.05));
-      this.mirrorCam.lookAt(this.px, PADS.cottage.y + 1.05, this.pz);
-      this.renderer.setRenderTarget(this.mirrorRT);
-      this.renderer.clear();
-      this.renderer.render(this.scene, this.mirrorCam);
-    } finally {
-      this.renderer.setRenderTarget(null);
-      this.renderer.shadowMap.enabled = shadows;
-      this.mirrorMesh.visible = true;
-    }
-  }
-
   private applySky(time: "day" | "night"): void {
     this.sun.shadow.needsUpdate = true;
-    this.mirrorDirty = true;
     this.time = time;
     const day = time === "day";
     this.skyUniforms.uDay.value = day ? 1 : 0;
@@ -1023,7 +1091,6 @@ export class World {
     this.obstacles = [];
     this.hazards = [];
     this.beam = null;
-    this.mirrorMesh = null;
   }
 
   private foot(x: number, z: number) {
@@ -1125,11 +1192,11 @@ export class World {
     }
   }
 
-  private hot(mesh: THREE.Object3D, hot: Omit<Hotspot, "mesh">): void {
+  private hot(mesh: THREE.Object3D, hot: Omit<Hotspot, "mesh">, attach = true): void {
     const full: Hotspot = { ...hot, mesh };
     mesh.userData.hot = full;
     this.hotspots.push(full);
-    this.add(mesh);
+    if (attach) this.add(mesh);
   }
 
   private post(label: string, id: string, kind: Hotspot["kind"], x: number, z: number, dir: Hotspot["dir"]): void {
@@ -1398,27 +1465,48 @@ export class World {
     this.add(face);
   }
 
+  private buildGarage(): void {
+    const { x, garageZ: z, garageHalfW: w, garageHalfD: d } = DRIVE;
+    const front = z + d;
+    const base = this.localY(x, front);
+    const siding = this.paint("garage", TEX.plaster(), 2, 2, "#d8d6ce");
+    const roof = matte("#4e5358");
+    const trim = this.paint("gtrim", TEX.wood(), 1, 1, "#5c4030");
+    this.solid(2 * w, 3.1, 2 * d, siding, x, base + 0.95, z);
+    this.solid(2 * w + 0.5, 0.16, 2 * d + 0.5, roof, x, base + 2.56, z);
+    this.solid(3.1, 2.35, 0.12, trim, x, base + 0.975, front);
+    for (const side of [-1, 1]) this.solid(0.18, 2.35, 0.14, trim, x + side * 1.55, base + 0.975, front);
+    this.solid(3.2, 0.14, 0.14, trim, x, base + 2.15, front);
+  }
+
   private buildCottage(state: SaveState): void {
-    const floor = new THREE.Mesh(this.g(new THREE.PlaneGeometry(12.5, 9.6)), this.paint("floor", TEX.wood(), 5, 4));
-    floor.rotation.x = -Math.PI / 2;
-    floor.position.set(0, 0.02, 0);
-    floor.receiveShadow = true;
-    floor.userData.ground = true;
-    this.add(floor);
     const plaster = this.paint("plaster", TEX.plaster(), 2, 2);
     const wood = this.paint("trim", TEX.wood(), 2, 1);
+    const tile = this.paint("tile", TEX.stone(), 2, 2, "#d9d2c4");
+    const floorMat = this.paint("floor", TEX.wood(), 5, 4);
+    const addFloor = (w: number, d: number, x: number, z: number, mat = floorMat) => {
+      const floor = new THREE.Mesh(this.g(new THREE.PlaneGeometry(w, d)), mat);
+      floor.rotation.x = -Math.PI / 2;
+      floor.position.set(x, 0.02, z);
+      floor.receiveShadow = true;
+      floor.userData.ground = true;
+      this.add(floor);
+    };
+    // The wings meet the original floor edge-to-edge. Only the bath is tiled.
+    addFloor(12.5, 9.6, 0, 0);
+    addFloor(5.15, WING.depth, 8.825, WING.center);
+    addFloor(1.7, WING.depth, -7.1, WING.center);
+    addFloor(3.45, WING.front - WING.bathFront, -9.675, (WING.front + WING.bathFront) / 2);
+    addFloor(3.45, WING.bathFront - WING.bathBack, -9.675, (WING.bathFront + WING.bathBack) / 2, tile);
+    addFloor(3.45, WING.bathBack - WING.rear, -9.675, (WING.bathBack + WING.rear) / 2);
     this.solid(5.3, 2.8, 0.28, plaster, -3.6, 1.35, -4.7);
     this.solid(5.0, 2.7, 0.28, plaster, 3.6, 1.35, -4.7);
     this.solid(2.2, 0.85, 0.28, plaster, 0.1, 0.42, -4.7);
     this.solid(2.2, 0.5, 0.28, plaster, 0.1, 2.45, -4.7);
-    for (const x of [-6.2, 6.2]) this.solid(0.28, 2.8, 9.6, plaster, x, 1.35, 0);
     this.solid(12.4, 0.18, 0.12, wood, 0, 0.1, -4.52);
     this.solid(2.4, 2.2, 0.16, wood, -4.6, 1.1, -4.52);
-    this.solid(1.15, 2.05, 0.32, wood, 3.8, 1.02, -4.48);
     const rug = COTTAGE_PROPS.find((prop) => prop.kind === "rug");
     if (rug) this.solid(3.2, 0.04, 2.2, matte("#8f3d3a"), rug.x, 0.04, rug.z);
-    this.solid(1.8, 0.48, 1.1, wood, -4.2, 0.28, 1.5, true);
-    this.solid(1.5, 0.12, 0.9, matte("#f2efe6"), -4.2, 0.54, 1.5);
     this.solid(1.4, 0.72, 0.7, wood, -3.6, 0.4, -3, true);
     this.solid(0.7, 0.04, 0.45, matte("#efe6d4"), -3.5, 0.78, -2.7);
     this.strata(0.2, 0.7, -4.15, 2.3, 1.35, 0.55, true);
@@ -1442,21 +1530,6 @@ export class World {
     this.solid(1.9, 0.08, 0.08, wood, 0.1, 1.05, -4.5);
     this.solid(0.08, 1.2, 0.08, wood, -0.75, 1.65, -4.5);
     this.solid(0.08, 1.2, 0.08, wood, 0.95, 1.65, -4.5);
-    if (!this.mirrorRT) this.mirrorRT = new THREE.WebGLRenderTarget(512, 512);
-    if (!this.mirrorCam) this.mirrorCam = new THREE.PerspectiveCamera(34, 1, 0.1, 20);
-    const mirror = new THREE.Mesh(
-      this.g(new THREE.PlaneGeometry(0.7, 1.15)),
-      this.own(new THREE.MeshBasicMaterial({ map: this.mirrorRT.texture })),
-    );
-    mirror.position.set(3.8, 1.45, -4.28);
-    mirror.castShadow = false;
-    mirror.receiveShadow = false;
-    this.mirrorMesh = mirror;
-    this.add(mirror);
-    this.solid(0.84, 0.06, 0.06, this.paint("frame", TEX.wood(), 1, 1, "#5c3a22"), 3.8, 2.06, -4.26);
-    this.solid(0.84, 0.06, 0.06, this.paint("frame", TEX.wood(), 1, 1, "#5c3a22"), 3.8, 0.84, -4.26);
-    this.solid(0.06, 1.28, 0.06, this.paint("frame", TEX.wood(), 1, 1, "#5c3a22"), 3.35, 1.45, -4.26);
-    this.solid(0.06, 1.28, 0.06, this.paint("frame", TEX.wood(), 1, 1, "#5c3a22"), 4.25, 1.45, -4.26);
     const clock = new THREE.Mesh(this.g(new THREE.BoxGeometry(0.28, 0.32, 0.12)), matte("#e8d7b0"));
     clock.position.set(0.85, 1.55, -3.85);
     clock.castShadow = true;
@@ -1494,6 +1567,26 @@ export class World {
     collectible("cottage-key", "Cottage key", 1.5, 1.065, 0.22);
     collectible("bucket-hat", "Explorer bucket hat", 1.88, 0.87, 1.15);
     collectible("uv-flashlight", "Trail pack", 1.25, 1.046, 1.4);
+    const display: Record<RackItem, [offset: number, height: number]> = {
+      "sunset-shirt": [-0.65, RACK.rail], "sailor-top": [-0.2, RACK.rail],
+      "cargo-pants": [0.25, RACK.rail], "plum-cords": [0.67, RACK.rail],
+      sneakers: [-0.44, RACK.bottom], "rain-boots": [0.44, RACK.bottom],
+      "ball-cap": [-0.44, RACK.top], sunhat: [0.43, RACK.top],
+    };
+    for (const id of RACK_ITEMS) {
+      if (state.items.includes(id)) continue;
+      const [offset, y] = display[id];
+      const model = rackItem(id);
+      const x = RACK.x + offset, z = RACK.z;
+      model.position.set(x, y, z);
+      model.userData.onRack = true;
+      const hanging = y === RACK.rail;
+      const pick = new THREE.Mesh(this.g(new THREE.BoxGeometry(0.4, hanging ? 0.7 : 0.26, 0.19)), this.own(new THREE.MeshBasicMaterial()));
+      pick.position.y = hanging ? -0.51 : 0.13;
+      pick.visible = false;
+      model.add(pick);
+      this.hot(model, { id: `pickup:${id}`, kind: "pickup", label: ITEM_META[id].name, x, z });
+    }
   }
 
   private buildDowntown(state: SaveState): void {
@@ -1592,10 +1685,10 @@ export class World {
   }
 
   private buildLookout(state: SaveState): void {
+    const night = state.time === "night";
     for (const [x, z, s] of [
       [-8, 5.5, 1.55],
-      [6.2, 1.8, 1.1],
-      [9, 4.2, 1.35],
+      [11.2, 4.8, 1.35],
       [-6, 8, 1.3],
     ])
       this.tree(x, z, true, undefined, s);
@@ -1605,17 +1698,114 @@ export class World {
       const x = i * 1.95;
       this.wild.rock(x, -4.6, 0.32, 1.7, 4.5 + Math.sin(i * 5) * 0.12, 1.6, Math.abs(i) > 3);
     }
-    this.wild.rock(8, -0.6, 1.1, 2.35, 3.4, 1.55, true);
+    // Backing dolostone outcrop behind the alcove (kept behind z=2.0 so it frames rather than hides the vault).
+    this.wild.rock(7.6, -0.6, 0.65, 2.4, 3.5, 1.25, true);
+    this.wild.rock(9.6, -0.6, 1.5, 1.3, 2.3, 1.1, true);
+
+    // Carved stone alcove surround facing slightly toward the lookout center.
+    const alcove = new THREE.Group();
+    alcove.position.set(7.2, 0, 2.25);
+    alcove.rotation.y = -0.35;
+    const stoneMat = this.paint("alcovestone", TEX.stone(), 1, 1, "#cfc8b8");
+    const brassMat = this.own(
+      matte("#d8b86a", undefined, {
+        metalness: 0.55,
+        roughness: 0.32,
+        emissive: "#d8b86a",
+        emissiveIntensity: night ? 0.35 : 0.08,
+      }),
+    );
+    const step = new THREE.Mesh(this.g(new THREE.BoxGeometry(2.1, 0.14, 0.9)), stoneMat);
+    step.position.set(0, 0.07, 0.32);
+    step.receiveShadow = true;
+    alcove.add(step);
+    const recess = new THREE.Mesh(this.g(new THREE.BoxGeometry(1.18, 1.55, 0.32)), this.own(matte("#241f1a")));
+    recess.position.set(0, 0.92, 0.05);
+    alcove.add(recess);
+    for (const side of [-1, 1]) {
+      const pillar = new THREE.Mesh(this.g(new THREE.BoxGeometry(0.38, 1.85, 0.58)), stoneMat);
+      pillar.position.set(side * 0.78, 0.98, 0.18);
+      pillar.castShadow = true;
+      pillar.receiveShadow = true;
+      alcove.add(pillar);
+    }
+    const lintel = new THREE.Mesh(this.g(new THREE.BoxGeometry(2.15, 0.36, 0.68)), stoneMat);
+    lintel.position.set(0, 2.02, 0.22);
+    lintel.castShadow = true;
+    alcove.add(lintel);
+    // Warm brass lantern above the lintel so the alcove reads clearly from across the lookout.
+    const lanternCap = new THREE.Mesh(this.g(new THREE.CylinderGeometry(0.14, 0.18, 0.1, 8)), brassMat);
+    lanternCap.position.set(0, 2.38, 0.52);
+    alcove.add(lanternCap);
+    const lanternGlow = new THREE.Mesh(
+      this.g(new THREE.CylinderGeometry(0.11, 0.1, 0.22, 8)),
+      this.own(
+        matte("#ffe6a8", undefined, {
+          emissive: "#ffcf70",
+          emissiveIntensity: night ? 1.35 : 0.45,
+          roughness: 0.2,
+        }),
+      ),
+    );
+    lanternGlow.position.set(0, 2.22, 0.52);
+    alcove.add(lanternGlow);
+    if (night) {
+      const lamp = new THREE.PointLight("#ffcf78", 2.2, 7.5, 1.6);
+      lamp.position.set(0, 2.15, 0.78);
+      alcove.add(lamp);
+    }
+
+    // Brass-framed Lens Vault door with three concentric ring dials.
     const door = new THREE.Mesh(
-      this.g(new THREE.BoxGeometry(0.8, 1.15, 0.1)),
+      this.g(new THREE.BoxGeometry(0.96, 1.36, 0.12)),
       this.paint("vaultdoor", TEX.wood(), 1, 1, "#8a6a3a"),
     );
-    door.position.set(8, 0.7, 2.45);
+    door.position.set(0, 0.84, 0.26);
     door.castShadow = true;
-    this.hot(door, { id: "puzzle:vault", kind: "puzzle", label: "Lens vault", x: 8, z: 2.6 });
-    const seam = new THREE.Mesh(this.g(new THREE.BoxGeometry(0.55, 0.4, 0.05)), matte("#efe6d4"));
-    seam.position.set(6.55, 1.15, 2.15);
-    this.hot(seam, { id: "inspect:alcove", kind: "inspect", label: "Alcove seam", x: 6.55, z: 2.2 });
+    for (const [r, tube] of [
+      [0.34, 0.025],
+      [0.24, 0.022],
+      [0.14, 0.02],
+    ]) {
+      const ring = new THREE.Mesh(this.g(new THREE.TorusGeometry(r, tube, 8, 24)), brassMat);
+      ring.position.set(0, 0.08, 0.07);
+      door.add(ring);
+    }
+    const socket = new THREE.Mesh(
+      this.g(new THREE.OctahedronGeometry(0.08, 0)),
+      this.own(
+        matte("#bfeaff", undefined, {
+          emissive: "#8ad8ff",
+          emissiveIntensity: night ? 0.9 : 0.2,
+          roughness: 0.15,
+        }),
+      ),
+    );
+    socket.position.set(0, 0.08, 0.09);
+    door.add(socket);
+    alcove.add(door);
+
+    // Alcove seam plaque mounted clearly on the left stone pillar.
+    const seam = new THREE.Mesh(this.g(new THREE.BoxGeometry(0.32, 0.44, 0.06)), this.own(matte("#efe6d4")));
+    seam.position.set(-0.78, 1.15, 0.49);
+    alcove.add(seam);
+    this.add(alcove);
+    this.hot(door, { id: "puzzle:vault", kind: "puzzle", label: "Lens vault", x: 7.1, z: 2.65 }, false);
+    this.hot(seam, { id: "inspect:alcove", kind: "inspect", label: "Alcove seam", x: 6.35, z: 2.6 }, false);
+
+    // Stepping stones leading from the star plate toward the alcove.
+    for (const [sx, sz, sr] of [
+      [2.8, 3.15, 0.34],
+      [3.7, 3.12, 0.32],
+      [4.6, 3.05, 0.35],
+      [5.5, 2.95, 0.33],
+      [6.35, 2.85, 0.36],
+    ]) {
+      const slab = new THREE.Mesh(this.g(new THREE.CylinderGeometry(sr, sr * 1.08, 0.07, 7)), stoneMat);
+      slab.position.set(sx, 0.035, sz);
+      slab.receiveShadow = true;
+      this.add(slab);
+    }
     const plaquePost = new THREE.Mesh(this.g(new THREE.CylinderGeometry(0.06, 0.08, 1.15, 6)), this.bootArt().cedarBark);
     plaquePost.position.set(-3.4, 0.55, 5.4);
     plaquePost.castShadow = true;
@@ -1689,7 +1879,7 @@ export class World {
       if (node?.userData.hot) return { hot: node.userData.hot as Hotspot };
     }
     const ghit = this.ray.intersectObjects(
-      this.groundTargets.filter((t) => t.parent?.visible),
+      this.groundTargets.filter((t) => t.parent?.visible && (this.indoor || t.parent !== this.room)),
       false,
     )[0];
     const point = ghit?.point ?? (this.indoor ? null : this.land.pick(this.ray.ray));

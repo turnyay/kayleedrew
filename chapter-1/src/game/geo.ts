@@ -66,6 +66,7 @@ export type GeoFeature = {
     class?: string;
     height?: number;
     source?: string;
+    surface?: string;
     name?: string;
     id?: string;
     zone?: ZoneId;

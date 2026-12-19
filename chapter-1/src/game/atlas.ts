@@ -3,7 +3,7 @@ import { canVisit } from "./content";
 import { metres as project, PLACES, type GeoCollection } from "./geo";
 import type { SaveState } from "./state";
 import { Paths, type Point } from "./paths";
-import { CABIN } from "./cottageLayout";
+import { CABIN, DECK, DOORS, DRIVE, GARDEN_PATH, WING } from "./cottageLayout";
 import "./atlas.css";
 
 type View = Point & { scale: number; width: number; height: number };
@@ -141,6 +141,17 @@ class Terrain {
     ctx.rotate(-CABIN.yaw);
     ctx.fillStyle = "#7e362c";
     ctx.fillRect(-6.2, -4.7, 12.4, 9.4);
+    ctx.fillRect(-11.4, WING.rear, 5.2, WING.depth);
+    ctx.fillRect(6.2, WING.rear, 5.2, WING.depth);
+    ctx.fillStyle = "#8a8070";
+    ctx.fillRect(DRIVE.x - DRIVE.halfW, DRIVE.garageZ, DRIVE.halfW * 2, DRIVE.roadZ - DRIVE.garageZ);
+    const { x, z, halfW } = GARDEN_PATH;
+    ctx.fillRect(x - halfW, z - halfW, DRIVE.x - x + halfW, 2 * halfW);
+    ctx.fillRect(x - halfW, z, 2 * halfW, DECK.edge - z);
+    ctx.fillStyle = "#ab7146";
+    ctx.fillRect(DECK.x - DECK.halfW, DECK.edge, DECK.halfW * 2, DOORS.garden.z - DECK.edge);
+    ctx.fillStyle = "#5a5550";
+    ctx.fillRect(DRIVE.x - DRIVE.garageHalfW, DRIVE.garageZ - DRIVE.garageHalfD, DRIVE.garageHalfW * 2, DRIVE.garageHalfD * 2);
     ctx.restore();
     if (v.scale > 0.65) line("building", "#ffeec6ab", 0.8);
     const road = clamp(v.scale * 6, 1.35, 9);
@@ -420,7 +431,7 @@ class Chart {
             <button title="Show all landmarks" aria-label="Show all landmarks">${svg("fit")}</button>
           </div>
         </div>
-        <div class="atlas-guide"><span aria-live="polite"></span><button hidden>Clear</button><button data-testid="walk-route" hidden>Walk</button></div>
+        <div class="atlas-guide"><span aria-live="polite"></span><button hidden>Clear</button><button data-testid="walk-route" hidden>Run</button></div>
         <aside><h3>Landmarks</h3><div class="atlas-index"></div></aside>
         <footer>
           <div><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap contributors / ODbL</a>

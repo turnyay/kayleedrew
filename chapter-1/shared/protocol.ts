@@ -1,3 +1,9 @@
+export const RACK_ITEMS = [
+  "sunset-shirt", "sailor-top", "cargo-pants", "plum-cords",
+  "sneakers", "rain-boots", "ball-cap", "sunhat",
+] as const;
+export type RackItem = (typeof RACK_ITEMS)[number];
+
 export const ITEM_IDS = [
   "cottage-key",
   "uv-flashlight",
@@ -15,6 +21,7 @@ export const ITEM_IDS = [
   "bucket-hat",
   "glasses",
   "phone-charm",
+  ...RACK_ITEMS,
 ] as const;
 
 export type ItemId = (typeof ITEM_IDS)[number];
@@ -39,6 +46,7 @@ export const WEAR_IDS: ItemId[] = [
   "bucket-hat",
   "glasses",
   "phone-charm",
+  ...RACK_ITEMS,
 ];
 
 export const PUZZLE_IDS = ["compass", "cipher", "tart", "blaze", "vault"] as const;
@@ -60,9 +68,11 @@ export type TimeOfDay = "day" | "night";
 export type Difficulty = "junior" | "senior";
 
 export type Outfit = {
-  torso: "flannel" | "sweater" | null;
+  torso: "flannel" | "sweater" | "sunset-shirt" | "sailor-top" | null;
   outer: "slicker" | "trench" | null;
-  hat: "beanie" | "bucket-hat" | null;
+  pants: "cargo-pants" | "plum-cords" | null;
+  footwear: "sneakers" | "rain-boots" | null;
+  hat: "beanie" | "bucket-hat" | "ball-cap" | "sunhat" | null;
   glasses: boolean;
   charm: boolean;
 };
@@ -70,6 +80,8 @@ export type Outfit = {
 export const EMPTY_OUTFIT: Outfit = {
   torso: null,
   outer: null,
+  pants: null,
+  footwear: null,
   hat: null,
   glasses: false,
   charm: false,
@@ -148,14 +160,15 @@ export function cleanCode(value: string): string {
 
 export function parseOutfit(value: unknown): Outfit | null {
   if (!isRecord(value)) return null;
-  const torso = value.torso;
-  const outer = value.outer;
-  const hat = value.hat;
-  if (torso !== null && torso !== "flannel" && torso !== "sweater") return null;
+  // Clients and saves from before the bedroom rack have no lower-body slots.
+  const { torso, outer, hat, pants = null, footwear = null } = value;
+  if (torso !== null && torso !== "flannel" && torso !== "sweater" && torso !== "sunset-shirt" && torso !== "sailor-top") return null;
   if (outer !== null && outer !== "slicker" && outer !== "trench") return null;
-  if (hat !== null && hat !== "beanie" && hat !== "bucket-hat") return null;
+  if (pants !== null && pants !== "cargo-pants" && pants !== "plum-cords") return null;
+  if (footwear !== null && footwear !== "sneakers" && footwear !== "rain-boots") return null;
+  if (hat !== null && hat !== "beanie" && hat !== "bucket-hat" && hat !== "ball-cap" && hat !== "sunhat") return null;
   if (typeof value.glasses !== "boolean" || typeof value.charm !== "boolean") return null;
-  return { torso, outer, hat, glasses: value.glasses, charm: value.charm };
+  return { torso, outer, hat, pants, footwear, glasses: value.glasses, charm: value.charm };
 }
 
 function finite(value: unknown): value is number {
@@ -198,9 +211,11 @@ export function parseClient(raw: unknown): ClientMsg | null {
 
 export function equipItem(outfit: Outfit, id: ItemId): Outfit {
   const next: Outfit = { ...outfit };
-  if (id === "flannel" || id === "sweater") next.torso = next.torso === id ? null : id;
+  if (id === "flannel" || id === "sweater" || id === "sunset-shirt" || id === "sailor-top") next.torso = next.torso === id ? null : id;
   else if (id === "slicker" || id === "trench") next.outer = next.outer === id ? null : id;
-  else if (id === "beanie" || id === "bucket-hat") next.hat = next.hat === id ? null : id;
+  else if (id === "cargo-pants" || id === "plum-cords") next.pants = next.pants === id ? null : id;
+  else if (id === "sneakers" || id === "rain-boots") next.footwear = next.footwear === id ? null : id;
+  else if (id === "beanie" || id === "bucket-hat" || id === "ball-cap" || id === "sunhat") next.hat = next.hat === id ? null : id;
   else if (id === "glasses") next.glasses = !next.glasses;
   else if (id === "phone-charm") next.charm = !next.charm;
   return next;

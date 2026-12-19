@@ -35,19 +35,21 @@ test("co-op relays survey coordinates and shared progress at the lookout", { tim
   assert.equal((await joined).code, code);
 
   const position = { x: 1804, z: -1678, zone: "lookout" };
+  const rackOutfit = { ...outfit, torso: "sailor-top", hat: "sunhat", pants: "plum-cords", footwear: "rain-boots" };
   const replies = Promise.all([
     receive(guest, (m) => m.t === "peer" && m.zone === "lookout"),
     receive(guest, (m) => m.t === "progress" && m.time === "night"),
     receive(guest, (m) => m.t === "ping"),
   ]);
-  send({ t: "pose", ...position, yaw: 2, outfit });
+  send({ t: "pose", ...position, yaw: 2, outfit: rackOutfit });
   send({ t: "item", id: "postcard" });
+  send({ t: "item", id: "rain-boots" });
   send({ t: "puzzle", id: "tart" });
   send({ t: "time", time: "night" });
   send({ t: "ping", ...position });
   const [peer, progress, ping] = await replies;
   for (const { x, z, zone } of [peer, ping]) assert.deepEqual({ x, z, zone }, position);
-  assert.deepEqual(peer.outfit, outfit);
-  assert.deepEqual(progress.items, ["postcard"]);
+  assert.deepEqual(peer.outfit, rackOutfit);
+  assert.deepEqual(progress.items, ["postcard", "rain-boots"]);
   assert.deepEqual(progress.puzzles, ["tart"]);
 });

@@ -7,8 +7,8 @@ type XY = { x: number; z: number };
 type XYZ = [number, number, number];
 type Footprint = { outline: XY[]; minX: number; maxX: number; minZ: number; maxZ: number };
 
-// One atlas: clapboard, brick, shop windows, domestic sash windows, door and roof.
-// Drawing these into the shared texture keeps a street of houses inexpensive.
+// One atlas: clapboard, brick, shop windows, domestic sash, doors, awnings and roof.
+// Drawn once so a whole Main Street of surveyed footprints stays cheap to render.
 function siding() {
   const c = document.createElement("canvas");
   c.width = c.height = 1024;
@@ -39,12 +39,17 @@ function siding() {
       ctx.fill();
     }
     if (shop) {
-      for (let i = 0; i < 12; i++) {
-        const a = x + (i * w) / 12,
-          b = 8 + r() * 25;
-        rect(a, y + h - b, w * 0.07, b, i % 3 ? "#b87f52" : "#dac383");
+      // Display goods and a mid-mullion like the hardware / bakery fronts on Main.
+      for (let i = 0; i < 14; i++) {
+        const a = x + (i * w) / 14,
+          b = 10 + r() * 34;
+        rect(a, y + h - b, w * 0.065, b, i % 3 ? "#b87f52" : "#dac383");
       }
-      rect(x, y + h * 0.26, w, 3, "#ebe5c9");
+      rect(x, y + h * 0.22, w, 4, "#ebe5c9");
+      rect(x + w * 0.48, y, 4, h, "#deded5");
+      for (const u of [0.18, 0.68]) {
+        rect(x + w * u, y + h * 0.34, w * 0.14, h * 0.16, "#f4f0df88");
+      }
     } else {
       for (const a of [x, x + w * 0.8]) rect(a, y, w * 0.2, h, "#f6f6dd55");
       rect(x, y + h * 0.5, w, 4, "#f5f1e5");
@@ -52,6 +57,7 @@ function siding() {
     for (let i = 1; i < (shop ? 4 : 2); i++) rect(x + (i * w) / (shop ? 4 : 2) - 1.5, y, 3, h, "#deded5");
     rect(x - 9, y + h + 5, w + 18, 5, "#e7d6ba");
   }
+  const paints = ["#f3ebd7", "#e8f0ea", "#cad2cc", "#f7f1e4"];
   for (let k = 0; k < 16; k++) {
     ctx.save();
     ctx.translate((k % 4) * 256, Math.floor(k / 4) * 256);
@@ -61,12 +67,12 @@ function siding() {
     rect(0, 0, 256, 256, "#efece4");
     if (k < 12) {
       const brick = k >= 8;
-      const paint = brick ? "#ad6048" : k >= 4 ? "#cad2cc" : "#f3ebd7";
+      const paint = brick ? ["#ad6048", "#9a5340", "#b56b52", "#8d4a38"][k % 4] : paints[k % 4];
       rect(0, 0, 256, 256, paint);
-      for (let y = 0; y < 256; y += brick ? 8 : 16) {
+      for (let y = 0; y < 256; y += brick ? 8 : 15) {
         rect(0, y, 256, 1, brick ? "#f9d7b6aa" : "#1c25344d");
         rect(0, y + 1, 256, 1, "#2b303022");
-        rect(0, y + (brick ? 7 : 15), 256, 1, "#ffffff52");
+        rect(0, y + (brick ? 7 : 14), 256, 1, "#ffffff52");
         if (brick)
           for (let x = y % 16 ? 0 : -15; x < 256; x += 30) {
             rect(x, y, 1, 8, "#f9d7b699");
@@ -74,24 +80,35 @@ function siding() {
           }
       }
       if (k % 4 === 1) {
-        glass(72, 59, 112, 119, false);
-        for (const side of [34, 193]) {
-          rect(side, 55, 29, 133, "#283f3e");
-          for (let j = 59; j < 184; j += 6) rect(side + 3, j, 23, 2, "#74847c");
+        // Paired upper sash + shutters, typical of the residential side streets.
+        glass(48, 42, 72, 88, false);
+        glass(148, 42, 72, 88, false);
+        for (const side of [18, 128, 228]) {
+          rect(side, 38, 22, 100, "#283f3e");
+          for (let j = 44; j < 132; j += 6) rect(side + 3, j, 16, 2, "#74847c");
         }
       } else if (k % 4 === 2) {
-        rect(74, 55, 108, 201, "#fff5d8");
-        rect(81, 62, 94, 194, "#5b3623");
-        glass(94, 76, 68, 70, false);
-        for (const a of [91, 134]) rect(a, 171, 31, 67, "#704736");
-        rect(156, 160, 8, 8, "#f1c878");
-      } else if (k % 4 === 3) glass(16, 46, 224, 161, true);
+        rect(74, 40, 108, 216, "#fff5d8");
+        rect(81, 48, 94, 208, "#5b3623");
+        glass(94, 62, 68, 70, false);
+        for (const a of [91, 134]) rect(a, 158, 31, 84, "#704736");
+        rect(156, 148, 8, 8, "#f1c878");
+        rect(88, 36, 80, 14, "#c9b48a");
+      } else if (k % 4 === 3) {
+        // Full-width shopfront with striped awning band along the top.
+        glass(10, 68, 236, 150, true);
+        for (let i = 0; i < 12; i++) {
+          rect(8 + i * 20, 28, 18, 34, i % 2 ? "#2f5f74" : "#d8c39a");
+        }
+        rect(8, 24, 240, 8, "#f4efe2");
+        rect(8, 60, 240, 6, "#1c2534");
+      }
       const shade = ctx.createLinearGradient(0, 0, 0, 42);
       shade.addColorStop(0, "#06152772");
       shade.addColorStop(1, "#16272800");
       ctx.fillStyle = shade;
       ctx.fillRect(0, 0, 256, 42);
-    } else {
+    } else if (k === 12) {
       for (let y = 0; y < 256; y += 16)
         for (let x = y % 32 ? -32 : 0; x < 256; x += 64) {
           const v = Math.floor(163 + r() * 70);
@@ -99,6 +116,23 @@ function siding() {
           rect(x, y, 64, 2, "#18233788");
           rect(x, y, 2, 16, "#18233744");
         }
+    } else if (k === 13) {
+      // Striped fabric awning used on the commercial apron faces.
+      for (let i = 0; i < 16; i++) rect(i * 16, 0, 16, 256, i % 2 ? "#2f5f74" : "#e6d7b2");
+      rect(0, 0, 256, 18, "#f7f1e4");
+      rect(0, 238, 256, 18, "#1c2534");
+    } else if (k === 14) {
+      // False-front parapet with a painted sign band.
+      rect(0, 0, 256, 256, "#efe6d4");
+      for (let y = 0; y < 256; y += 14) rect(0, y, 256, 1, "#1c253433");
+      rect(18, 70, 220, 96, "#1f3d4a");
+      rect(28, 82, 200, 72, "#f4efe2");
+      for (let i = 0; i < 7; i++) rect(40 + i * 26, 98, 16, 40, "#2f5f7488");
+      rect(0, 0, 256, 22, "#d7c7a4");
+      rect(0, 234, 256, 22, "#d7c7a4");
+    } else {
+      rect(0, 0, 256, 256, "#d9d2c4");
+      for (let y = 0; y < 256; y += 10) rect(0, y, 256, 2, "#8a8072");
     }
     ctx.restore();
   }
@@ -148,13 +182,20 @@ function inside({ outline, minX, maxX, minZ, maxZ }: Footprint, x: number, z: nu
   return result;
 }
 
-/** One mesh per neighbourhood. The shell and the collider use the same
- * polygon, including extensions and recessed entrances. No string of prefab shops. */
+function area(pts: XY[]) {
+  let sum = 0;
+  for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) sum += pts[j].x * pts[i].z - pts[i].x * pts[j].z;
+  return Math.abs(sum) * 0.5;
+}
+
+/** One mesh per neighbourhood. Footprints stay surveyed; materials and bay
+ * rhythm follow Lion's Head Main Street more closely than a string of prefabs. */
 export function houses(group: T.Group, geo: GeoCollection, floor: (x: number, z: number) => number) {
   const blocks = new Map<string, Block>(),
     index = new Map<string, Footprint[]>();
   const cell = (v: number) => Math.floor(v / 32);
-  const cafe = site("cafe"), main = site("main");
+  const cafe = site("cafe"),
+    main = site("main");
   const roads: T.Line3[] = [];
   const street: T.Line3[] = [];
   for (const { geometry, properties } of geo.features) {
@@ -184,6 +225,9 @@ export function houses(group: T.Group, geo: GeoCollection, floor: (x: number, z:
     const fp = { outline: pts, minX: Math.min(...xs), maxX: Math.max(...xs), minZ: Math.min(...zs), maxZ: Math.max(...zs) };
     // The walk-in cottage replaces this shell and supplies its own wall collisions.
     if (inside(fp, CABIN.x, CABIN.z)) continue;
+    const spanX = fp.maxX - fp.minX,
+      spanZ = fp.maxZ - fp.minZ,
+      footprint = area(pts);
     for (let i = cell(fp.minX); i <= cell(fp.maxX); i++)
       for (let j = cell(fp.minZ); j <= cell(fp.maxZ); j++) {
         const k = i + ":" + j;
@@ -200,18 +244,35 @@ export function houses(group: T.Group, geo: GeoCollection, floor: (x: number, z:
     const lot = cabinLocal(cx, cz);
     // The tree canopy in the surface survey can make low cottages read as towers.
     const bungalow = Math.abs(lot.x) < 111 && lot.z > -20 && lot.z < 9;
-    const top = Math.min(properties.height ?? 4 + rand() * 2.5, bungalow ? 5.35 : Infinity);
-    const storeys = Math.max(1, Math.round((top - 1) / 3));
-    const commercial = cz > 190 && cz < 620 && dist(street, cx, cz) < 29 ** 2;
-    const brickRow = commercial && cx < main.x && Math.abs(cz - main.z) < 32;
-    const wallType = brickRow || (commercial && rand() > 0.37) ? 8 : rand() < 0.55 ? 4 : 0;
-    const wall = new T.Color(["#f9ece0", "#cbb7a0", "#dbe7e3", "#edf3ed", "#c0d0cf", "#f4d59e"][Math.floor(rand() * 6)]);
-    const roof = new T.Color(["#444a50", "#755447", "#994737", "#38585a", "#687686"][Math.floor(rand() * 5)]);
+    const nearMain = dist(street, cx, cz) < 34 ** 2;
+    const commercial = cz > 190 && cz < 620 && nearMain;
+    // School / arena / grocery footprints stay as blocks, not endless shopfronts.
+    const institutional = footprint > 520 || Math.max(spanX, spanZ) > 34;
+    const surveyed = properties.height ?? 4 + rand() * 2.2;
+    // Lion's Head is mostly one- and two-storey; keep Main Street under a modest cornice.
+    const top = Math.min(surveyed, bungalow ? 5.35 : commercial ? 8.4 : institutional ? 9.2 : 7.6);
+    const storeys = Math.max(1, Math.min(commercial || institutional ? 2 : 3, Math.round((top - 1) / 3)));
+    const brickRow = commercial && !institutional && (cx < main.x || Math.abs(cz - main.z) < 40) && rand() > 0.42;
+    const wallType = brickRow || (commercial && rand() > 0.48) ? 8 : rand() < 0.5 ? 4 : 0;
+    const wallPalette = commercial
+      ? ["#f7f1e4", "#efe6d4", "#dbe7e3", "#f4d59e", "#c9d6cf", "#e7d2b4"]
+      : ["#f9ece0", "#cbb7a0", "#dbe7e3", "#edf3ed", "#c0d0cf", "#f4d59e"];
+    const wall = new T.Color(wallPalette[Math.floor(rand() * wallPalette.length)]);
+    const roof = new T.Color(
+      commercial
+        ? ["#4a5056", "#5c4840", "#6e4036", "#3d5558"][Math.floor(rand() * 4)]
+        : ["#444a50", "#755447", "#994737", "#38585a", "#687686"][Math.floor(rand() * 5)],
+    );
     const trim = new T.Color("#f9edda"),
-      shadow = new T.Color("#716d65");
-    const storiesHeight = T.MathUtils.clamp(top / (storeys + 0.33), 2.65, 3.7);
-    const eave = base + storiesHeight * storeys,
-      rise = T.MathUtils.clamp(top - storiesHeight * storeys, 0.56, 3.2);
+      shadow = new T.Color("#716d65"),
+      awning = new T.Color(["#2f5f74", "#8c3c32", "#3f6b4e", "#c9b48a"][Math.floor(rand() * 4)]);
+    const storiesHeight = T.MathUtils.clamp(top / (storeys + (commercial ? 0.18 : 0.33)), commercial ? 3.05 : 2.65, commercial ? 3.55 : 3.7);
+    const eave = base + storiesHeight * storeys;
+    // False-front shops keep a shallow roof; houses keep a real gable.
+    const rise = commercial && !institutional
+      ? T.MathUtils.clamp(0.35 + rand() * 0.45, 0.3, 0.85)
+      : T.MathUtils.clamp(top - storiesHeight * storeys, 0.56, 3.2);
+    const parapet = commercial && !institutional ? 0.95 + rand() * 0.45 : 0;
     const clockwise = T.ShapeUtils.isClockWise(pts.map((p) => new T.Vector2(p.x, p.z)));
     if (!clockwise) pts.reverse();
     let front = 0,
@@ -245,25 +306,51 @@ export function houses(group: T.Group, geo: GeoCollection, floor: (x: number, z:
         len = Math.hypot(dx, dz);
       if (len < 0.01) continue;
       const pt = (u: number, h: number, out = 0): XYZ => [a.x + dx * u - (dz / len) * out, h, a.z + dz * u + (dx / len) * out];
-      const count = Math.max(1, Math.round(len / 3.2));
-      const store = i === front && commercial;
+      // Shop units on Main are wider than a house bay; institutions keep a coarser rhythm.
+      const bay = i === front && commercial && !institutional ? 5.15 : institutional ? 4.4 : 3.25;
+      const count = Math.max(1, Math.round(len / bay));
+      const store = i === front && commercial && !institutional;
       const anchor = Math.hypot((a.x + b.x) / 2 - cafe.x, (a.z + b.z) / 2 - cafe.z) < 1;
       batch.face(pt(0, base - 5), pt(1, base - 5), pt(1, base + 0.1), pt(0, base + 0.1), 0, shadow);
-      for (let j = 0; j < count; j++)
+      for (let j = 0; j < count; j++) {
+        const bayWall = wall.clone().offsetHSL((j % 3) * 0.01 - 0.01, 0, (j % 2) * 0.03 - 0.015);
         for (let f = 0; f < storeys; f++) {
           const lo = j / count,
             hi = (j + 1) / count,
             y = base + f * storiesHeight,
             h = y + storiesHeight;
           const door = i === front && f === 0 && j === Math.floor(count / 2);
-          const tile = wallType + (len < 2.45 || anchor ? 0 : door ? 2 : store && f === 0 ? 3 : 1);
-          batch.face(pt(lo, y), pt(hi, y), pt(hi, h), pt(lo, h), tile, wall);
+          const shopBay = store && f === 0 && !institutional;
+          // Street-facing shops get display glass; every other Main Street elevation
+          // still gets sash windows so long blank motel walls don't face the walk.
+          const streetSide = commercial && !institutional && (i === front || nearMain);
+          const tile =
+            wallType +
+            (anchor ? 0 : door ? 2 : shopBay ? 3 : streetSide || (!institutional && len > 2.8) ? 1 : len < 2.45 ? 0 : 1);
+          batch.face(pt(lo, y), pt(hi, y), pt(hi, h), pt(lo, h), tile, bayWall);
+          // Pilasters break a long front into individual Lion's Head shop widths.
+          if (store && j > 0 && f === 0) {
+            const u = lo;
+            batch.face(pt(u, y, 0.04), pt(u + 0.015, y, 0.04), pt(u + 0.015, eave + parapet, 0.04), pt(u, eave + parapet, 0.04), wallType, trim);
+          }
         }
+      }
+      if (i === front && parapet > 0) {
+        batch.face(pt(0, eave), pt(1, eave), pt(1, eave + parapet), pt(0, eave + parapet), 14, wall);
+        batch.face(pt(0, eave + parapet, 0.05), pt(1, eave + parapet, 0.05), pt(1, eave + parapet + 0.12, 0.05), pt(0, eave + parapet + 0.12, 0.05), 0, trim);
+      }
       if (i === front && !anchor && len > 3.2) {
-        const apron = store ? 0.85 : 0.28,
-          y = base + storiesHeight * 0.83;
-        batch.face(pt(0, y), pt(1, y), pt(1, y - 0.37, apron), pt(0, y - 0.37, apron), 13, roof);
-        batch.face(pt(0, y - 0.5, apron), pt(1, y - 0.5, apron), pt(1, y - 0.37, apron), pt(0, y - 0.37, apron), 0, trim);
+        const apron = store ? 1.05 : 0.32,
+          y = base + storiesHeight * (store ? 0.9 : 0.83);
+        batch.face(pt(0, y), pt(1, y), pt(1, y - (store ? 0.55 : 0.37), apron), pt(0, y - (store ? 0.55 : 0.37), apron), store ? 13 : 12, store ? awning : roof);
+        batch.face(
+          pt(0, y - (store ? 0.68 : 0.5), apron),
+          pt(1, y - (store ? 0.68 : 0.5), apron),
+          pt(1, y - (store ? 0.55 : 0.37), apron),
+          pt(0, y - (store ? 0.55 : 0.37), apron),
+          0,
+          trim,
+        );
       }
       // Split the gable exactly at the projected ridge.
       const breaks = across(a) * across(b) < 0 ? [0, across(a) / (across(a) - across(b)), 1] : [0, 1];
@@ -271,6 +358,7 @@ export function houses(group: T.Group, geo: GeoCollection, floor: (x: number, z:
         const lo = breaks[j - 1],
           hi = breaks[j];
         const h = (u: number) => peak({ x: a.x + dx * u, z: a.z + dz * u });
+        if (i === front && parapet > 0) continue;
         batch.face(pt(lo, eave), pt(hi, eave), pt(hi, h(hi)), pt(lo, h(lo)), wallType, wall);
         batch.face(pt(lo, h(lo) - 0.16, 0.08), pt(hi, h(hi) - 0.16, 0.08), pt(hi, h(hi), 0.08), pt(lo, h(lo), 0.08), 0, trim);
       }
@@ -294,7 +382,7 @@ export function houses(group: T.Group, geo: GeoCollection, floor: (x: number, z:
         for (let i = 2; i < half.length; i++)
           for (const p of [half[0], half[i - 1], half[i]]) {
             batch.vertex(
-              [p.x, peak(p), p.z],
+              [p.x, peak(p) + (commercial && !institutional ? parapet * 0.15 : 0), p.z],
               roof,
               12,
               (p.x - fp.minX) / (fp.maxX - fp.minX),

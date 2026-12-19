@@ -2,7 +2,7 @@ import * as T from "three";
 import { loadGeo, metres, site, type GeoCollection, type Site } from "./geo";
 import { Wilds, rng } from "./wilds";
 import { buildVillage } from "./village";
-import { CABIN, cabinLocal } from "./cottageLayout";
+import { CABIN, DECK, DRIVE, GARDEN_PATH, LOT_RADIUS, PORCH, WING, cabinLocal, onCottageFloor } from "./cottageLayout";
 import { dressBruin, shingleTexture } from "./shore";
 
 export const LAKE = 176.15;
@@ -82,6 +82,8 @@ function groundMaterial(maps: Record<string, T.Texture>) {
   mat.onBeforeCompile = (shader) => {
     for (const [name, value] of Object.entries(maps)) shader.uniforms[name] = { value };
     shader.uniforms.bruin = { value: new T.Vector4(CABIN.x, CABIN.z, Math.cos(CABIN.yaw), Math.sin(CABIN.yaw)) };
+    shader.uniforms.cottageDrive = { value: new T.Vector4(DRIVE.x, DRIVE.halfW, DRIVE.garageZ, DRIVE.roadZ) };
+    shader.uniforms.gardenWalk = { value: new T.Vector4(GARDEN_PATH.x, GARDEN_PATH.z, GARDEN_PATH.halfW, DECK.edge) };
     shader.vertexShader =
       "varying vec3 land, slope;\n" +
       shader.vertexShader.replace(
@@ -95,7 +97,7 @@ function groundMaterial(maps: Record<string, T.Texture>) {
       `
       varying vec3 land, slope;
       uniform sampler2D routes, limestone, loam, trail, turf, shingle;
-      uniform vec4 bruin;
+      uniform vec4 bruin, cottageDrive, gardenWalk;
     ` +
       shader.fragmentShader.replace(
         "#include <color_fragment>",
@@ -122,6 +124,18 @@ function groundMaterial(maps: Record<string, T.Texture>) {
       float track = smoothstep(.12,.72,route.g+soil.r*.34);
       base = mix(base,grit*vec3(1.1,.94,.73),track*(1.-vColor.g)*(1.-cliff));
       base = mix(base,vec3(.125,.13,.135)*(.8+grit.g),smoothstep(.21,.69,route.r));
+      // Parking pads (routes red+green) read as lighter asphalt with faded paint.
+      float pads = smoothstep(.4,.78,route.r)*smoothstep(.05,.28,route.g);
+      base = mix(base,vec3(.32,.33,.35)*(.7+grit.r*.6),pads);
+      // Long trailer stalls at the marina entrance, clear of the service lane.
+      if((p.x>8.2 && p.x<15.2 && p.y>-156. && p.y<-141.) ||
+         (p.x>1. && p.x<8. && p.y>-126. && p.y<-106.)){
+        float line = abs(fract((p.y+154.2)/2.8)-.5)*2.8;
+        base = mix(base, vec3(.8), (1.-smoothstep(.04,.04+fwidth(line),line))*pads);
+      }
+      // Narrow driveway ribbons stay readable against lawn.
+      float drives = smoothstep(.35,.85,route.r)*(1.-smoothstep(.04,.2,route.g))*(1.-smoothstep(.04,.2,route.b));
+      base = mix(base,vec3(.42,.4,.36)*(.65+grit.r*.7),drives*.55);
       // Bruin's unmarked lane is narrower and paler than the county road.
       vec2 lot = mat2(bruin.z,bruin.w,-bruin.w,bruin.z)*(p-bruin.xy);
       float across = lot.y - 17.5 + max(0.,lot.x-24.5)*.108;
@@ -138,6 +152,30 @@ function groundMaterial(maps: Record<string, T.Texture>) {
         cobbles *= mix(.52,1.,smoothstep(.06,.62,land.y));
         verge = mix(verge,cobbles,smoothstep(4.,8.,across)*(1.-bank));
         base = mix(base,verge,block*smoothstep(-10.,-9.,across));
+      }
+      // Continue the pale shingle around the exposed bay side of the marina.
+      if(p.x > -42. && p.x < 157. && p.y < min(-66.,p.x-174.) && land.y < 1.65){
+        float band = smoothstep(-42.,-32.,p.x)*(1.-smoothstep(1.12,1.65,land.y));
+        vec3 chips = texture2D(shingle,p*.23).rgb*(.77+.54*grit.r);
+        base = mix(base,chips*(.52+.48*smoothstep(.06,.62,land.y)),band);
+      }
+      // Paint directly on the terrain triangles used by ground() and click picking.
+      // A gravel path rounds the bedroom wing and meets the back steps.
+      if(lot.y > gardenWalk.y-1. && lot.y < gardenWalk.w && lot.x < cottageDrive.x){
+        vec2 delta = lot-gardenWalk.xy;
+        float dist = min(length(vec2(min(delta.x,0.),delta.y)),length(vec2(delta.x,min(delta.y,0.))));
+        float edge = dist-gardenWalk.z+.12*(grit.g-.5);
+        vec3 gravel = vec3(.46,.405,.325)*(.58+grit.r*.85);
+        base = mix(base,gravel,1.-smoothstep(-.09,.09,edge));
+      }
+      float dx = abs(lot.x-cottageDrive.x);
+      if(dx < cottageDrive.y+.6 && lot.y > cottageDrive.z && lot.y < cottageDrive.w){
+        float apron = smoothstep(cottageDrive.w-1.2,cottageDrive.w-1.14,lot.y);
+        float edge = dx-cottageDrive.y-.34*apron+.13*(grit.g-.5);
+        float tracks = 1.-smoothstep(.18,.46,abs(dx-.83));
+        vec3 stone = vec3(.39,.35,.29)*(.67+.85*grit.r+.10*tracks);
+        stone = mix(stone,vec3(.52,.49,.43)*(.86+.28*grit.g),apron);
+        base = mix(base,stone,1.-smoothstep(-.09,.09,edge));
       }
       float park = 1.-smoothstep(24.,36.,distance(p,vec2(-160.,170.)));
       base = mix(base,texture2D(shingle,p*.29).rgb,park*(1.-smoothstep(.85,1.35,land.y)));
@@ -200,7 +238,14 @@ export class Landscape {
     for (const { properties, geometry } of geo.features) {
       if (properties.kind === "street" && geometry.type === "LineString") {
         // Reserve pavement plus enough space for roots and the widest branches.
-        const radius = properties.name === "Main Street" ? 11 : properties.class === "service" ? 7 : 9;
+        const radius =
+          properties.name === "Main Street"
+            ? 11
+            : properties.class === "driveway"
+              ? 5
+              : properties.class === "parking_aisle" || properties.class === "service"
+                ? 7
+                : 9;
         const path = geometry.coordinates.map(([lon, lat]) => metres(lon, lat));
         for (let k = 1; k < path.length; k++) {
           const a = path[k - 1],
@@ -219,6 +264,20 @@ export class Landscape {
             }
           }
         }
+      }
+      if (properties.kind === "parking" && geometry.type === "Polygon") {
+        const ring = geometry.coordinates[0].map(([lon, lat]) => metres(lon, lat));
+        const xs = ring.map((p) => p.x),
+          zs = ring.map((p) => p.z);
+        const minX = Math.floor((Math.min(...xs) + 1500) * 0.8),
+          maxX = Math.ceil((Math.max(...xs) + 1500) * 0.8),
+          minZ = Math.floor((Math.min(...zs) + 3000) * 0.8),
+          maxZ = Math.ceil((Math.max(...zs) + 3000) * 0.8);
+        for (let row = Math.max(0, minZ - 2); row <= Math.min(3199, maxZ + 2); row++)
+          for (let col = Math.max(0, minX - 2); col <= Math.min(3999, maxX + 2); col++) {
+            const cell = row * 4000 + col;
+            this.verges[cell >> 3] |= 1 << (cell & 7);
+          }
       }
       if (properties.kind !== "pier" || geometry.type !== "LineString") continue;
       const line = geometry.coordinates.map(([lon, lat]) => metres(lon, lat));
@@ -252,7 +311,9 @@ export class Landscape {
       if (pad.key === "cottage") {
         // Feather the foundation into the sloping lawn before Bruin Street.
         const local = cabinLocal(x, z);
-        blend = T.MathUtils.smoothstep(Math.max(Math.abs(local.x) - 6.7, Math.abs(local.z) - 5.6), 0, 3);
+        const across = Math.abs(local.x);
+        const foundation = Math.max(across - 13.5, local.z - 5.6, WING.rear - 2.2 - local.z);
+        blend = T.MathUtils.smoothstep(foundation, 0, 3);
       }
       // Keep a real drop immediately in front of the limestone shelf.
       if (pad.key === "lookout") {
@@ -275,11 +336,20 @@ export class Landscape {
   }
 
   foot(x: number, z: number) {
-    if (Math.abs(x - CABIN.x) < 12 && Math.abs(z - CABIN.z) < 12) {
+    if (Math.hypot(x - CABIN.x, z - CABIN.z) < 14) {
       const p = cabinLocal(x, z);
-      if (Math.abs(p.x) < 6.7 && p.z >= -6.3 && p.z <= 8.2) return CABIN.y + 0.06;
-      if (Math.abs(p.x) < 6.7 && p.z > 8.2 && p.z < 9.45)
-        return T.MathUtils.lerp(CABIN.y + 0.06, this.ground(x, z), (p.z - 8.2) / 1.25);
+      if (onCottageFloor(p.x, p.z)) return CABIN.y + 0.02;
+      if (Math.abs(p.x) <= PORCH.halfW && p.z > 4.7 && p.z < PORCH.stepEnd) {
+        const top = CABIN.y + PORCH.top;
+        if (p.z <= PORCH.edge) return top;
+        // Smooth the three risers so even small movement substeps can climb them.
+        return T.MathUtils.lerp(top, this.ground(x, z), (p.z - PORCH.edge) / (PORCH.stepEnd - PORCH.edge));
+      }
+      if (Math.abs(p.x - DECK.x) <= DECK.halfW && p.z < -4.7 && p.z > DECK.stepEnd) {
+        const top = CABIN.y + DECK.top;
+        if (p.z >= DECK.edge) return top;
+        return T.MathUtils.lerp(top, this.ground(x, z), (DECK.edge - p.z) / (DECK.edge - DECK.stepEnd));
+      }
     }
     const y = this.ground(x, z);
     if (y >= 0.6 || x < -110 || x > 185 || z < -115 || z > 50) return y;
@@ -296,7 +366,12 @@ export class Landscape {
   }
   private clear(x: number, z: number) {
     if (x > 8 && x < 126 && z > -119 && z < -43) return true;
-    if (Math.hypot(x - CABIN.x, z - CABIN.z) < 18) return true;
+    const distance = Math.hypot(x - CABIN.x, z - CABIN.z);
+    if (distance < 18) return true;
+    if (distance < LOT_RADIUS) {
+      const p = cabinLocal(x, z);
+      if (Math.abs(p.x - DRIVE.x) < DRIVE.garageHalfW + 1 && p.z > DRIVE.garageZ - DRIVE.garageHalfD - 1.4 && p.z < DRIVE.roadZ + 1) return true;
+    }
     // Allow a verge around rasterized road edges so the grass and canopy
     // don't grow through the pavement and kerbs along Main Street.
     const i = Math.floor((z + 3000) * 0.8) * 4000 + Math.floor((x + 1500) * 0.8);

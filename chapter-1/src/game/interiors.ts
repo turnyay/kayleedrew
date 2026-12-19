@@ -1,6 +1,10 @@
 import * as THREE from "three";
-import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
-import { COTTAGE_PROPS, DOORS } from "./cottageLayout";
+import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
+import { mergeGeometries, mergeVertices } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import {
+  BEDROOMS, CHAIRS, COTTAGE_PROPS, COUNTER, DECK, DINING, DOORS, FACADES, GRILL,
+  HALF_OPENING, PARTITIONS, PORCH, RACK, RECLINERS, ROOM_DOORS, SOFA, TOILET, TV_STAND, VANITY, WING,
+} from "./cottageLayout";
 
 const oak = "#925631",
   walnut = "#542f24",
@@ -21,6 +25,10 @@ const portrait: Rect = [808, 744, 208, 272];
 const dial: Rect = [512, 744, 152, 152];
 const halo: Rect = [680, 744, 112, 112];
 const grain: Rect = [8, 840, 488, 176];
+const sails: Rect = [512, 910, 164, 106];
+const lighthouse: Rect = [690, 910, 102, 106];
+const moonrise: Rect = [648, 338, 122, 82];
+const screen: Rect = [844, 336, 168, 94];
 const white: Rect = [800, 384, 0, 0];
 
 // One shared sheet for both scenes. Keep gutters between pictures for mip filtering.
@@ -61,6 +69,50 @@ function artwork(): THREE.CanvasTexture {
   }
   c.fillStyle = "white";
   c.fillRect(660, 330, 350, 106);
+  paint(screen, "#101722", (w, h) => {
+    poly("#1b2734", 0, 0, w, 0, w, 12, 0, 81);
+    poly("#293846", 0, 0, 84, 0, 0, h);
+    poly("#344554", 20, 0, 48, 0, 0, 55, 0, 31);
+  });
+  paint(moonrise, "#344370", (w, h) => {
+    for (let i = 0; i < 26; i++) disc(flax, (i * 43) % w, (i * i * 17) % 43, 0.64);
+    disc("#fff1b8", 83, 26, 13);
+    poly("#576487", 0, 42, 35, 28, 57, 45, 94, 39, w, 26, w, h, 0, h);
+    poly("#397a93", 0, 47, w, 47, w, h, 0, h);
+    for (let i = 0; i < 8; i++) {
+      c.fillStyle = i % 2 ? "#e2b37d" : "#93b7be";
+      c.fillRect(77 - i + i % 3 * 4, 49 + i * 3, 8 + i, 1.3);
+    }
+    poly("#162f41", 0, 41, 62, 72, w, 62, w, h, 0, h);
+    for (const x of [6, 19, 28, 43, 105, 117]) {
+      const y = 9 + (x * 7) % 29;
+      for (let j = 0; j < 3; j++) poly("#142b39", x, y + j * 10, x - 8 - j, y + 28 + j * 10, x + 8 + j, y + 28 + j * 10);
+    }
+  });
+  paint(sails, "#ed9167", (w, h) => {
+    disc("#ffe6a1", 112, 37, 22);
+    poly("#966069", 0, 35, 56, 52, 91, 45, 118, 54, w, 31, w, 63, 0, 63);
+    poly("#275970", 0, 55, w, 55, w, h, 0, h);
+    for (let i = 0; i < 12; i++) {
+      c.fillStyle = i % 3 ? "#5b9b9c" : "#ffc383";
+      c.fillRect(i * 61 % w, 58 + i * 4, 29, 2);
+    }
+    poly(flax, 55, 10, 55, 70, 19, 70);
+    poly("#c64b3e", 59, 21, 59, 70, 83, 70);
+    poly("#182e42", 15, 73, 87, 73, 74, 82, 26, 82);
+  });
+  paint(lighthouse, "#7dc1ca", (w, h) => {
+    disc("#ffdf97", 28, 30, 18);
+    poly("#356980", 0, 59, w, 59, w, h, 0, h);
+    poly("#2e504b", 0, 95, 45, 72, w, 69, w, h, 0, h);
+    poly(flax, 53, 34, 70, 34, 77, 76, 46, 76);
+    poly(madder, 46, 33, 77, 33, 77, 38, 46, 38);
+    poly(madder, 49, 23, 61, 13, 74, 23);
+    c.fillStyle = "#283540";
+    c.fillRect(53, 23, 17, 10);
+    c.fillRect(59, 62, 6, 14);
+    disc(brass, 61, 28, 4);
+  });
   paint(grain, "#f6e9da", (w, h) => {
     for (let i = 0; i < 60; i++) {
       const y = (i * 47) % h;
@@ -219,6 +271,7 @@ class Dressing {
   private solid: THREE.BufferGeometry[] = [];
   private lit: THREE.BufferGeometry[] = [];
   private spill: THREE.BufferGeometry[] = [];
+  private panes: THREE.BufferGeometry[] = [];
   constructor(readonly night: boolean) {}
 
   private add(
@@ -279,8 +332,17 @@ class Dressing {
     this.add(new THREE.SphereGeometry(1, 6, 4).scale(r, height, r).rotateZ(tilt), color, x, y, z);
   }
 
-  print(rect: Rect, x: number, y: number, z: number, w: number, h: number, flat = false) {
-    this.add(new THREE.PlaneGeometry(w, h).rotateX(flat ? -halfPi : 0), "#ffffff", x, y, z, rect);
+  print(rect: Rect, x: number, y: number, z: number, w: number, h: number, flat = false, yaw = 0) {
+    this.add(new THREE.PlaneGeometry(w, h).rotateX(flat ? -halfPi : 0).rotateY(yaw), "#ffffff", x, y, z, rect);
+  }
+
+  cushion(color: string, x: number, y: number, z: number, w: number, h: number, depth: number, tilt = 0, roll = 0) {
+    const pad = mergeVertices(new RoundedBoxGeometry(w, h, depth, 1, 0.085));
+    this.add(pad.rotateZ(roll).rotateX(tilt), color, x, y, z);
+  }
+
+  pane(x: number, y: number, z: number, w: number, h: number, sideWall = false) {
+    this.panes.push(new THREE.PlaneGeometry(w, h).rotateY(sideWall ? halfPi : 0).translate(x, y, z));
   }
 
   light(color: string, x: number, y: number, z: number, w: number, h: number, spill = false, flat = false) {
@@ -307,6 +369,12 @@ class Dressing {
       group.add(mesh);
     };
     batch(this.solid, new THREE.MeshStandardMaterial({ map, vertexColors: true, roughness: 0.88, flatShading: true }), true);
+    if (this.panes.length) {
+      batch(this.panes, new THREE.MeshStandardMaterial({
+        color: "#b4dcde", roughness: 0.14, side: THREE.DoubleSide,
+        transparent: true, opacity: 0.13, depthWrite: false,
+      }), false);
+    }
     batch(this.lit, new THREE.MeshBasicMaterial({ vertexColors: true }), false);
     batch(
       this.spill,
@@ -366,16 +434,6 @@ function walls(d: Dressing) {
     d.bud(iron, x, 2.44, -4.245, 0.035);
   }
   for (const s of sides) {
-    const end = 4.6;
-    const length = end + 4.7,
-      z = end - length / 2;
-    d.timber(walnut, s * 6.12, 2.66, z, 0.36, 0.23, length);
-    d.timber(oak, s * 6.035, 0.46, z, 0.095, 0.9, length);
-    for (const y of [0.13, 0.91]) d.timber(walnut, s * 5.98, y, z, 0.12, 0.11, length);
-    for (let i = end - 0.1; i > -3.8; i -= 2.4) {
-      d.timber(walnut, s * 6.01, 1.33, i, 0.22, 2.66, 0.2);
-      d.box(oak, s * 5.98, 2.3, i - 0.31, 0.15, 0.14, 0.9, 0, 0.78, true);
-    }
     d.timber(oak, s * 5.68, 2.24, -4.38, 0.95, 0.125, 0.15, -s * 0.78);
     // Bunched, belted curtain panels flank the existing pane.
     for (let i = 0; i < 5; i++) {
@@ -392,24 +450,16 @@ function walls(d: Dressing) {
   d.timber(walnut, 2.24, 1.69, -4.46, 1.3, 0.87, 0.12);
   d.box(brass, 2.24, 1.69, -4.393, 1.21, 0.785, 0.03);
   d.print(bay, 2.24, 1.69, -4.373, 1.15, 0.72);
+  framed(d, lighthouse, -5.55, 1.6, -4.436, 0.46);
+  framed(d, sails, -3.66, 1.84, -4.436, 0.34);
 
-  // Leave the reflective plane free, frame the wardrobe with a carved cornice and drawers.
-  for (const s of sides) {
-    d.timber(oak, 3.8 + s * 0.54, 1.045, -4.265, 0.118, 2.04, 0.17);
-    d.bud(honey, 3.8 + s * 0.54, 2.223, -4.28, 0.078, 0.106);
-  }
-  for (const y of [0.26, 0.57]) {
-    d.timber(oak, 3.8, y, -4.275, 0.92, 0.27, 0.145);
-    for (const s of sides) d.bud(brass, 3.8 + s * 0.288, y, -4.183, 0.044);
-  }
-  d.timber(walnut, 3.8, 2.115, -4.36, 1.32, 0.135, 0.43);
-  d.timber(honey, 3.8, 2.18, -4.36, 1.385, 0.046, 0.46);
-  d.timber(walnut, 5.285, 1.07, -4.455, 1.17, 2.1, 0.19);
-  for (const s of sides) d.timber(oak, 5.285 + s * 0.56, 1.08, -4.29, 0.09, 2.13, 0.37);
+  // Narrow bookcase beside the TV.
+  d.timber(walnut, 5.4, 1.07, -4.455, 0.98, 2.1, 0.19);
+  for (const s of sides) d.timber(oak, 5.4 + s * 0.46, 1.08, -4.29, 0.09, 2.13, 0.37);
   for (let i = 0; i < 5; i++) {
     const y = 0.135 + i * 0.49;
-    d.timber(honey, 5.285, y, -4.25, 1.2, 0.07, 0.39);
-    if (i < 4) books(d, 4.85 + (i % 2) * 0.29, y + 0.035, -4.19, i % 2 ? 8 : 10);
+    d.timber(honey, 5.4, y, -4.25, 1, 0.07, 0.39);
+    if (i < 4) books(d, 5.04 + (i % 2) * 0.18, y + 0.035, -4.19, i % 2 ? 7 : 9);
   }
   lantern(d, 5.21, 2.3, -4.19);
 }
@@ -450,7 +500,7 @@ function hearth(d: Dressing) {
   bouquet(d, -0.61, 1.583, -3.8, "#dc666b");
   for (let row = 0; row < 3; row++) {
     for (let i = 0; i < 4 - row; i++) {
-      const x = -2.16 + i * 0.242 + row * 0.121,
+      const x = 2.56 - i * 0.242 - row * 0.121,
         y = 0.15 + row * 0.209;
       const z = -3.8 - ((i + row) % 3) * 0.046;
       d.round(walnut, x, y, z - 0.25, 0.12, 0.114, 0.5, halfPi);
@@ -469,7 +519,233 @@ function table(d: Dressing, x: number, z: number, w: number, depth: number, heig
   }
 }
 
+// The origin is the wall surface, with the print facing into the room.
+function framed(d: Dressing, image: Rect, x: number, y: number, z: number, width: number, yaw = 0) {
+  const height = width * image[3] / image[2];
+  const dx = Math.round(Math.sin(yaw)), dz = Math.round(Math.cos(yaw));
+  const layer = (color: string, margin: number, offset: number) => {
+    const w = width + margin, depth = 0.035;
+    d.timber(color, x + dx * offset, y, z + dz * offset, dx ? depth : w, height + margin, dx ? w : depth);
+  };
+  layer(walnut, 0.22, 0.018);
+  layer(flax, 0.134, 0.041);
+  d.print(image, x + dx * 0.061, y, z + dz * 0.061, width, height, false, yaw);
+}
+
+function bedroom(d: Dressing, bed: (typeof BEDROOMS)[number], accent: string) {
+  // Put the pillows against the outer wall, leaving the foot toward the hall.
+  const side = Math.sign(bed.x);
+  d.timber(walnut, bed.x, 0.26, bed.z, 1.95, 0.44, 1.18);
+  d.box(flax, bed.x, 0.53, bed.z, 1.85, 0.15, 1.13);
+  d.timber(oak, bed.x + side * 0.88, 0.51, bed.z, 0.128, 0.986, 1.18);
+  for (const s of sides) {
+    d.round(walnut, bed.x + side * 0.87, 0.54, bed.z + s * 0.56, 0.066, 0.081, 1.048);
+    d.bud(honey, bed.x + side * 0.87, 1.086, bed.z + s * 0.56, 0.097);
+    d.box("#f4d7ae", bed.x + side * 0.58, 0.655, bed.z + s * 0.236, 0.368, 0.146, 0.43, side * 0.194);
+    d.box(accent, bed.x - side * 0.25, 0.535, bed.z + s * 0.554, 1.241, 0.31, 0.056);
+  }
+  d.box(accent, bed.x - side * 0.26, 0.647, bed.z, 1.247, 0.091, 1.105);
+  d.print(quilt, bed.x - side * 0.26, 0.696, bed.z, 0.97, 0.89, true);
+  d.box(flax, bed.x + side * 0.34, 0.678, bed.z, 0.152, 0.11, 1.185);
+
+  const { dresserX: x, dresserZ: z } = bed;
+  const face = Math.sign(bed.z - z);
+  d.timber(walnut, x, 0.48, z, 1.28, 0.91, 0.55);
+  d.timber(honey, x, 0.96, z, 1.34, 0.07, 0.61);
+  for (const y of [0.21, 0.49, 0.77]) {
+    d.timber(oak, x, y, z + face * 0.28, 1.19, 0.25, 0.05);
+    for (const s of sides) d.bud(brass, x + s * 0.34, y, z + face * 0.33, 0.04);
+  }
+  lantern(d, x + 0.38, 1.16, z);
+  books(d, x - 0.54, 1, z, 5);
+  const wall = side < 0 ? WING.bathBack : WING.center;
+  framed(d, side < 0 ? bay : face > 0 ? sails : lighthouse, x, 1.85, wall + face * 0.09,
+    face < 0 && side > 0 ? 0.69 : 1.02, face > 0 ? 0 : Math.PI);
+}
+
+function clothesRack(d: Dressing) {
+  const { x, z, w, d: depth, bottom, rail, top } = RACK;
+  for (const side of sides) {
+    const post = x + side * (w / 2 - 0.036);
+    d.timber(walnut, post, top / 2, z, 0.066, top, 0.085);
+    d.timber(oak, post, 0.061, z, 0.09, 0.086, depth);
+    d.bud(brass, post, rail, z + 0.049, 0.029);
+  }
+  for (const y of [bottom, top]) {
+    d.timber(honey, x, y - 0.033, z, w, 0.066, depth);
+    d.timber(oak, x, y - 0.058, z + depth / 2, w, 0.025, 0.02);
+  }
+  d.round(brass, x, rail, z, 0.022, 0.022, w, 0, halfPi);
+}
+
+function kitchen(d: Dressing) {
+  // A four-place table at the bay end, clear of the route to the back rooms.
+  table(d, DINING.x, DINING.z, DINING.w, DINING.d, 0.78);
+  d.box("#52736c", DINING.x, 0.786, DINING.z, 0.38, 0.012, DINING.d);
+  d.round(pine, DINING.x, 0.89, DINING.z, 0.085, 0.11, 0.2);
+  bouquet(d, DINING.x, 0.99, DINING.z, madder);
+  for (const { x, z, w, d: depth, side } of CHAIRS) {
+    d.timber(oak, x, 0.46, z, w, 0.08, depth);
+    const back = z + side * 0.19;
+    for (const s of sides) {
+      d.timber(walnut, x + s * 0.18, 0.24, z - side * 0.17, 0.055, 0.44, 0.055);
+      d.timber(walnut, x + s * 0.18, 0.52, back, 0.055, 1, 0.055);
+    }
+    d.timber(honey, x, 0.94, back, w, 0.13, 0.06);
+    for (const offset of [-0.09, 0, 0.09]) d.round(oak, x + offset, 0.69, back, 0.018, 0.018, 0.4);
+    d.round("#fff1d5", x, 0.794, DINING.z + side * 0.27, 0.152, 0.13, 0.026);
+  }
+
+  // The counter shares the bathroom wall and faces the table (+Z).
+  const { x, z, w, d: depth } = COUNTER;
+  d.box(pine, x, 0.46, z, w, 0.88, depth);
+  d.timber(honey, x, 0.93, z, w + 0.04, 0.08, depth + 0.08);
+  for (const offset of [-1.14, -0.38, 0.38, 1.14]) {
+    d.box("#46746a", x + offset, 0.49, z + 0.39, 0.73, 0.72, 0.04);
+    d.bud(brass, x + offset, 0.73, z + 0.43, 0.036);
+    d.timber(oak, x + offset, 2, z - 0.18, 0.74, 0.8, 0.4);
+    d.bud(brass, x + offset, 1.72, z + 0.04, 0.034);
+  }
+  const range = x + 1.04, sink = x - 0.72;
+  d.box(iron, range, 0.98, z, 0.83, 0.04, 0.65);
+  for (const a of sides) for (const b of sides)
+    d.round("#8e9493", range + a * 0.19, 1.01, z + b * 0.15, 0.116, 0.116, 0.02);
+  d.box(iron, range, 0.46, z + 0.42, 0.64, 0.52, 0.04);
+  d.box("#c6cecb", range, 0.73, z + 0.45, 0.64, 0.05, 0.07);
+  d.box("#d3dfde", sink, 0.98, z, 0.91, 0.04, 0.56);
+  d.box("#748f94", sink, 1.005, z, 0.8, 0.02, 0.46);
+  d.round(iron, sink, 1.12, z - 0.31, 0.025, 0.025, 0.31);
+  d.box(iron, sink, 1.27, z - 0.2, 0.05, 0.05, 0.25);
+}
+
+// Build the plaster, lap siding and trim around the same opening so the view
+// through a pane works from either side, including along the bathroom wall.
+function facade(d: Dressing, { wall, side, window }: (typeof FACADES)[number]) {
+  const sideways = wall.d > wall.w;
+  const center = sideways ? wall.z : wall.x;
+  const length = Math.max(wall.w, wall.d);
+  const start = center - length / 2, end = center + length / 2;
+  const piece = (color: string, u: number, y: number, out: number, w: number, h: number, depth: number) => {
+    if (sideways) d.timber(color, wall.x + side * out, y, u, depth, h, w);
+    else d.timber(color, u, y, wall.z + side * out, w, h, depth);
+  };
+  const head = 2.3;
+  function panel(a: number, b: number, bottom: number, top: number) {
+    const u = (a + b) / 2;
+    piece("#f0e5cd", u, (bottom + top) / 2, 0, b - a, top - bottom, 0.18);
+    for (let i = 0; i < 16; i++) {
+      const y = 0.025 + (i + 0.5) * 0.175;
+      if (y > bottom && y < top) piece(i % 2 ? "#e2e2d8" : "#d7d9d3", u, y, 0.105, b - a, 0.176, 0.045);
+    }
+  }
+  piece(oak, center, 0.1, -0.1, length, 0.16, 0.045);
+  const { center: u, width, sill } = window;
+  const left = u - width / 2, right = u + width / 2;
+  const y = (sill + head) / 2, height = head - sill;
+  panel(start, left, 0, 2.825);
+  panel(right, end, 0, 2.825);
+  panel(left, right, 0, sill);
+  panel(left, right, head, 2.825);
+  d.pane(sideways ? wall.x : u, y, sideways ? u : wall.z, width, height, sideways);
+  const trim = "#fff8df";
+  for (const s of sides) {
+    piece(trim, u + s * width / 2, y, 0, 0.105, height + 0.1, 0.34);
+    if (width > 1.5) {
+      const shutter = u + s * (width / 2 + 0.24);
+      piece(pine, shutter, y, 0.16, 0.34, height + 0.07, 0.075);
+      for (const band of sides) piece("#356761", shutter, y + band * 0.46, 0.21, 0.35, 0.095, 0.04);
+    }
+  }
+  piece(trim, u, head, 0, width + 0.21, 0.12, 0.36);
+  piece(trim, u, sill, 0, width + 0.24, 0.115, 0.45);
+  piece(trim, u, head - 0.36, 0, width, 0.045, 0.085);
+  if (width > 1.5) piece(trim, u, y, 0, 0.055, height, 0.085);
+}
+
+function wings(d: Dressing) {
+  for (const wall of FACADES) facade(d, wall);
+  for (const { x, z, w, d: depth } of PARTITIONS) {
+    d.box("#ede0c6", x, 1.39, z, w, 2.78, depth);
+    d.timber(oak, x, 0.1, z, w + 0.045, 0.16, depth + 0.045);
+  }
+  for (const { x, z } of ROOM_DOORS) {
+    d.box("#ede0c6", x, 2.52, z, 0.18, 0.52, HALF_OPENING * 2);
+    d.timber(oak, x, 2.26, z, 0.26, 0.13, HALF_OPENING * 2 + 0.17);
+    for (const s of sides) d.timber(oak, x, 1.13, z + s * HALF_OPENING, 0.26, 2.26, 0.11);
+  }
+  for (const s of sides) {
+    d.timber("#ebce9e", s * 8.85, 2.83, WING.center, 5.2, 0.17, WING.depth + 0.16);
+    d.timber(walnut, s * 7.95, 2.67, WING.center, 0.22, 0.18, WING.depth);
+  }
+  BEDROOMS.forEach((bed, index) => bedroom(d, bed, [madder, pine, "#3d6279"][index]));
+  clothesRack(d);
+  kitchen(d);
+  framed(d, sails, -11.31, 1.6, 0.6, 1.7, halfPi);
+  framed(d, lighthouse, 7.86, 1.62, 3.23, 0.84, -halfPi);
+  framed(d, moonrise, 7.86, 1.62, -1.67, 1.65, -halfPi);
+
+  const white = "#f5f4e6";
+  d.box(pine, VANITY.x, 0.45, VANITY.z, VANITY.w, 0.86, VANITY.d);
+  d.box(white, VANITY.x, 0.91, VANITY.z, VANITY.w + 0.07, 0.1, VANITY.d + 0.06);
+  d.bud("#92b2b9", VANITY.x, 0.96, VANITY.z, 0.22, 0.015);
+  d.box("#afcfd3", -11.28, 1.65, VANITY.z, 0.06, 0.88, 0.72);
+  d.box(white, -11.17, 0.56, TOILET.z, 0.26, 0.72, TOILET.d);
+  d.round(white, TOILET.x + 0.09, 0.24, TOILET.z, 0.25, 0.16, 0.42);
+  d.bud(white, TOILET.x + 0.09, 0.46, TOILET.z, 0.27, 0.05);
+}
+
+function lounge(d: Dressing) {
+  const { x, z, w, d: depth } = TV_STAND;
+  d.timber(walnut, x, 0.36, z, w, 0.5, depth);
+  d.timber(honey, x, 0.64, z, w + 0.04, 0.074, depth + 0.03);
+  for (const s of sides) {
+    d.timber(oak, x + s * 0.714, 0.36, z + 0.261, 0.55, 0.4, 0.032);
+    d.bud(brass, x + s * 0.53, 0.42, z + 0.29, 0.032);
+    for (const a of sides) d.timber(walnut, x + s * 0.91, 0.074, z + a * 0.19, 0.09, 0.12, 0.09);
+    d.box(iron, x + s * 0.64, 0.751, z, 0.053, 0.18, 0.061, s * 0.42);
+    d.box(iron, x + s * 0.67, 0.69, z, 0.22, 0.025, 0.25);
+  }
+  d.box("#171a22", x, 1.34, z, 1.94, 1.1, 0.086);
+  d.print(screen, x, 1.344, z + 0.045, 1.884, 1.052);
+  d.light("#ff5138", x + 0.85, 0.805, z + 0.046, 0.022, 0.009);
+  d.box(iron, x, 0.36, z + 0.26, 0.79, 0.4, 0.022);
+  d.box("#171a22", x, 0.3, z + 0.283, 0.68, 0.11, 0.035);
+  d.light("#75dcdb", x + 0.22, 0.3, z + 0.303, 0.1, 0.021);
+
+  // The sofa looks down the aisle between two leather recliners.
+  const sofa = SOFA;
+  d.cushion(pine, sofa.x, 0.24, sofa.z, sofa.w, 0.29, sofa.d);
+  d.cushion(pine, sofa.x, 0.62, sofa.z + 0.38, sofa.w, 0.74, 0.25, 0.1);
+  for (let i = -1; i <= 1; i++) {
+    const seatX = sofa.x + i * 0.74;
+    d.cushion("#417974", seatX, 0.444, sofa.z - 0.12, 0.735, 0.18, 0.76);
+    d.cushion("#376c69", seatX, 0.79, sofa.z + 0.21, 0.735, 0.57, 0.23, 0.17);
+  }
+  for (const s of sides) {
+    d.cushion(pine, sofa.x + s * 1.21, 0.51, sofa.z - 0.07, 0.23, 0.42, 0.89);
+    d.cushion(s < 0 ? "#d88839" : flax, sofa.x + s * 0.88, 0.742, sofa.z - 0.042, 0.43, 0.43, 0.16, 0.23, -s * 0.28);
+    for (const a of sides) d.timber(walnut, sofa.x + s * 1.14, 0.096, sofa.z + a * 0.37, 0.11, 0.155, 0.11);
+  }
+  for (const { x, z, side } of RECLINERS) {
+    const leather = "#a65636", seam = "#713725";
+    d.round(iron, x, 0.108, z + 0.21, 0.34, 0.435, 0.17);
+    d.cushion(seam, x, 0.319, z + 0.19, 1, 0.32, 0.81);
+    d.cushion(leather, x, 0.49, z + 0.097, 0.75, 0.199, 0.76, -0.08);
+    d.cushion(seam, x, 0.83, z + 0.528, 0.94, 0.98, 0.24, 0.36);
+    d.cushion(leather, x, 0.843, z + 0.404, 0.76, 0.56, 0.24, 0.36);
+    d.cushion("#bb6742", x, 1.19, z + 0.513, 0.84, 0.28, 0.26, 0.3);
+    for (const s of sides) {
+      d.cushion(seam, x + s * 0.45, 0.47, z + 0.16, 0.19, 0.43, 0.86);
+      d.cushion(leather, x + s * 0.45, 0.685, z + 0.151, 0.22, 0.16, 0.89);
+      d.box(iron, x + s * 0.26, 0.302, z - 0.366, 0.05, 0.062, 0.48, 0, 0.24);
+    }
+    d.cushion(leather, x, 0.43, z - 0.58, 0.74, 0.17, 0.49, -0.29);
+    d.bud(brass, x + side * 0.548, 0.45, z + 0.32, 0.044);
+  }
+}
+
 function furnishings(d: Dressing) {
+  lounge(d);
   const mat = COTTAGE_PROPS.find((prop) => prop.kind === "rug");
   if (mat) {
     d.print(rug, mat.x, 0.064, mat.z, 3.18, 2.18, true);
@@ -479,18 +755,6 @@ function furnishings(d: Dressing) {
       }
     }
   }
-  // Headboard and turned posts are at the wall end of the bed.
-  d.timber(oak, -5.079, 0.51, 1.5, 0.128, 0.986, 1.18);
-  for (const s of sides) {
-    d.round(walnut, -5.068, 0.54, 1.5 + s * 0.56, 0.066, 0.081, 1.048);
-    d.bud(honey, -5.068, 1.086, 1.5 + s * 0.56, 0.097);
-    d.box("#f4d7ae", -4.778, 0.655, 1.5 + s * 0.236, 0.368, 0.146, 0.43, -0.194);
-    d.box(madder, -3.947, 0.535, 1.5 + s * 0.554, 1.241, 0.31, 0.056);
-  }
-  d.box(madder, -3.944, 0.647, 1.5, 1.247, 0.091, 1.105);
-  d.print(quilt, -3.944, 0.696, 1.5, 1.22, 1.089, true);
-  d.print(quilt, -3.944, 0.539, 2.087, 1.22, 0.29);
-  d.box(flax, -4.535, 0.678, 1.5, 0.152, 0.11, 1.185);
 
   // The case desk, a little reading stool for the glasses and a spindle-back chair.
   // The original corkboard hit box is slightly recessed into its wood backing.
@@ -528,14 +792,7 @@ export function dressCottage(group: THREE.Group, night: boolean): void {
   walls(d);
   hearth(d);
   furnishings(d);
-  // Pair of varnished paddles on the long wall.
-  for (const s of sides) {
-    const z = 1.2 * s;
-    d.box(honey, 5.94, 1.7, z, 0.065, 0.067, 1.95, 0, s * 0.28, true);
-    d.box(madder, 5.94, 1.92, z - s * 0.79, 0.075, 0.204, 0.65, 0, s * 0.28, true);
-    d.box(flax, 5.94, 1.94, z - s * 0.88, 0.081, 0.21, 0.075, 0, s * 0.28);
-    d.bud(oak, 5.94, 1.43, z + s * 0.95, 0.055, 0.094);
-  }
+  wings(d);
   // A continuous ceiling, plank seams and exposed rafters.
   for (let i = 0; i < 32; i++) d.timber(i % 3 ? "#e0bc8c" : "#e8c998", 0, 2.83, -4.65 + i * 0.3, 12.5, 0.17, 0.302);
   for (const x of [-5.8, -3.3, -0.85, 1.6, 4.05, 5.8]) d.timber(walnut, x, 2.65, 0, 0.17, 0.22, 9.5);
@@ -555,7 +812,7 @@ export function dressCottage(group: THREE.Group, night: boolean): void {
     d.timber(walnut, x, 0.18, 3.61, 3.4, 0.07, 0.06);
   }
   d.finish(group);
-  for (const x of [-3.1, 3.1]) {
+  for (const x of [-8.6, -3.1, 3.1, 8.6]) {
     const light = new THREE.PointLight(night ? "#ffb15e" : "#ffe5bf", night ? 8 : 5, 8, 1.5);
     light.position.set(x, 2, 0);
     group.add(light);
@@ -634,6 +891,7 @@ function doorTrim(d: Dressing, inside: boolean) {
 function lakeWall(d: Dressing) {
   // Actual openings, with the animated bay and cliffs visible beyond.
   for (const side of sides) {
+    d.pane(side * 3.45, 1.65, 4.7, 5.3, 1.5);
     for (let i = 0; i < 5; i++)
       d.timber(i % 2 ? "#e1dfd3" : "#e8e6dc", side * 3.5, 0.08 + i * 0.16, 4.7, 5.6, 0.16, 0.22);
     d.timber(flax, side * 3.5, 0.86, 4.7, 5.65, 0.11, 0.38);
@@ -651,13 +909,16 @@ export function cottageExterior(group: THREE.Group, night: boolean) {
   const paint = "#e2e2d8",
     trim = "#fff9ed",
     roof = "#52565a";
-  // Lapped cedar siding, stone foundation and a deep overhanging metal roof.
-  d.box("#756d60", 0, -0.65, 0, 12.34, 1.4, 9.48);
+  // Lapped cedar siding, stone foundation and a deep overhanging metal roof — living + wings.
+  d.box("#756d60", 0, -0.72, 0, 12.34, 1.4, 9.48);
+  for (const s of sides) d.box("#756d60", s * 8.8, -0.72, WING.center, 5.3, 1.4, WING.depth + 0.2);
   for (let i = 0; i < 16; i++) {
     const y = 0.12 + i * 0.175;
     const tint = i % 2 ? paint : "#d7d9d3";
     d.timber(tint, 0, y, -4.7, 12.46, 0.179, 0.23);
-    for (const s of sides) d.timber(tint, s * 6.17, y, 0, 0.19, 0.179, 9.4);
+    for (const s of sides) {
+      d.timber(tint, s * 6.1, y, (WING.rear + DOORS.garden.z) / 2, 0.06, 0.179, DOORS.garden.z - WING.rear);
+    }
   }
   for (let i = 0; i < 13; i++) {
     const length = 9.56 * (1 - i / 13);
@@ -673,13 +934,17 @@ export function cottageExterior(group: THREE.Group, night: boolean) {
       d.timber(trim, end * 6.18, 1.38, s * 4.7, 0.23, 2.83, 0.28);
     }
   }
+  // Flat wing roofs over the bedroom and kitchen additions.
+  for (const s of sides) {
+    d.box(roof, s * 8.8, 2.9, WING.center, 5.88, 0.18, WING.depth + 0.68);
+    for (const z of [WING.rear - 0.32, WING.front + 0.32])
+      d.timber(trim, s * 8.8, 2.8, z, 5.88, 0.16, 0.1);
+  }
   d.timber(roof, 0, 4.95, 0, 13.76, 0.14, 0.21);
   for (let i = 0; i < 11; i++) d.box(i % 2 ? "#92604d" : "#73483d", 0.4, 3.3 + i * 0.219, -2.6, 0.82, 0.215, 0.82);
   d.box(iron, 0.4, 5.61, -2.6, 0.99, 0.12, 0.99);
   d.box(iron, 0.4, 5.8, -2.6, 0.48, 0.3, 0.48);
-  lakeWall(d);
   for (const s of sides) {
-    d.box(night ? "#fac280" : "#365660", s * 3.45, 1.66, 4.56, 5.35, 1.55, 0.06);
     d.timber(trim, s * 3.44, 2.52, 4.87, 5.45, 0.2, 0.15);
     lantern(d, s * 1.03, 1.8, 4.99);
     d.timber(walnut, s * 2, 0.72, 5.01, 1.84, 0.21, 0.41);
@@ -712,17 +977,57 @@ export function cottageExterior(group: THREE.Group, night: boolean) {
   d.finish(group);
 }
 
+function gardenPorch(d: Dressing) {
+  const { x, edge, top, halfW, stepEnd } = DECK;
+  const depth = DOORS.garden.z - edge;
+  const boards = Math.ceil(depth / 0.2);
+  const pitch = depth / boards;
+  for (let i = 0; i < boards; i++)
+    d.timber(i % 3 ? "#bb804d" : honey, x, top - 0.045, edge + (i + 0.5) * pitch, halfW * 2, 0.09, pitch - 0.005);
+  d.timber(walnut, x, 0.04, edge + depth / 2, halfW * 2 - 0.06, 0.27, depth);
+  const tread = (edge - stepEnd) / 2;
+  for (let i = 0; i < 2; i++) {
+    const level = top * (2 - i) / 3;
+    d.timber(i ? honey : oak, x, level / 2, edge - (i + 0.5) * tread, halfW * 2, level, tread);
+  }
+
+  // Freestanding gas grill facing the garden, with a curved lid, side
+  // shelves, stainless control panel, cabinet and wheels.
+  const steel = "#bdc4c4", black = "#222932", enamel = "#8d302c";
+  const gx = GRILL.x, gz = GRILL.z;
+  const box = (color: string, dx: number, y: number, dz: number, w: number, h: number, depth: number) =>
+    d.box(color, gx + dx, top + y, gz + dz, w, h, depth);
+  box(black, 0, 0.48, 0, 1.04, 0.71, 0.63);
+  box(steel, 0, 0.83, -0.03, 1.08, 0.18, 0.73);
+  box(iron, 0, 0.96, 0, 1.1, 0.12, GRILL.d);
+  d.round(enamel, gx, top + 1.01, gz, 0.36, 0.36, 1.04, 0, halfPi);
+  box(black, 0, 0.99, -0.355, 1.06, 0.05, 0.05);
+  d.round(steel, gx, top + 1.14, gz - 0.43, 0.026, 0.026, 0.89, 0, halfPi);
+  for (const s of sides) {
+    box(black, s * 0.39, 1.14, -0.37, 0.055, 0.055, 0.16);
+    box(steel, s * 0.715, 0.92, 0, GRILL.w / 2 - 0.54, 0.06, 0.63);
+    box(iron, s * 0.26, 0.44, -0.326, 0.48, 0.55, 0.035);
+    box(steel, s * 0.068, 0.52, -0.36, 0.025, 0.21, 0.035);
+    for (const end of sides) d.round(black, gx + s * 0.47, top + 0.115, gz + end * 0.225, 0.115, 0.115, 0.08, 0, halfPi);
+  }
+  for (const offset of [-0.32, 0, 0.32]) {
+    d.round(black, gx + offset, top + 0.83, gz - 0.415, 0.064, 0.064, 0.07, halfPi);
+    box(steel, offset, 0.85, -0.455, 0.014, 0.048, 0.01);
+  }
+  d.round(steel, gx, top + 1.25, gz - 0.27, 0.071, 0.071, 0.045, halfPi);
+}
+
 export function cottagePorches(group: THREE.Group, night: boolean) {
   const d = new Dressing(night);
-  for (let i = 0; i < 16; i++) d.timber(i % 2 ? "#b97d4b" : "#c28c58", 0, 0, 4.73 + i * 0.221, 13.12, 0.105, 0.219);
-  for (let i = 0; i < 8; i++) d.timber(i % 2 ? honey : oak, -2.4, 0.055, -4.86 - i * 0.21, 3.44, 0.17, 0.208);
+  for (let i = 0; i < 16; i++) d.timber(i % 2 ? "#b97d4b" : "#c28c58", 0, 0, 4.73 + i * 0.221, PORCH.halfW * 2, PORCH.top * 2, 0.219);
+  gardenPorch(d);
   for (const x of [-6.45, -3.2, 0, 3.2, 6.45]) {
     d.timber(walnut, x, -0.91, 8.02, 0.23, 1.88, 0.24);
   }
   d.timber(walnut, 0, -0.13, 8.15, 13.18, 0.26, 0.13);
   // Shallow steps down to the front walk, on the landward side of the road.
   for (let i = 0; i < 3; i++)
-    d.timber(i % 2 ? honey : oak, 0, -0.14 - i * 0.15, 8.38 + i * 0.35, 3.2, 0.15, 0.36);
+    d.timber(i % 2 ? honey : oak, 0, -0.14 - i * 0.15, PORCH.edge + 0.18 + i * 0.35, 3.2, 0.15, 0.36);
   for (const s of sides) {
     for (const z of [5, 6.5, 8]) d.timber(oak, s * 6.45, 0.45, z, 0.13, 0.93, 0.13);
     d.timber(honey, s * 6.45, 0.94, 6.5, 0.18, 0.1, 3.2);
