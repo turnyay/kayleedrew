@@ -6,13 +6,19 @@
     <meta name="theme-color" content="#1c3a34" />
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect fill='%231c3a34' width='32' height='32' rx='6'/%3E%3Cpath fill='%23e8c56a' d='M8 22 L16 6 L24 22 Z'/%3E%3C/svg%3E" />
     <title>Kaylee Drew: The Secret of the Lion's Bluff</title>
-    <link rel="stylesheet" href="/src/style.css" />
+    <link rel="stylesheet" href="./src/style.css" />
+    <link rel="stylesheet" href="../loading.css" />
   </head>
   <body>
     <div id="app">
       <canvas id="view" data-testid="canvas"></canvas>
-      <div id="overlay"></div>
+      <div id="overlay">
+        <div class="survey-loading" role="status">
+          <span>Loading Chapter 1...</span>
+          <span>The Secret of the Lion's Bluff</span>
+        </div>
+      </div>
     </div>
-    <script type="module" src="/src/main.ts"></script>
+    <script type="module" src="./src/main.ts"></script>
   </body>
 </html>

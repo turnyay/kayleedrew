@@ -158,10 +158,10 @@ export class Interface {
     wrap.className = "cover";
     wrap.innerHTML = `
       <article data-testid="title-screen">
-        <p class="eyebrow">Chapter 01 &nbsp; / &nbsp; A Christmas mystery</p>
+        <p class="eyebrow">Chapter 01</p>
         <h1>Kaylee Drew</h1>
         <h2>The Secret of the Lion's Bluff</h2>
-        <p>Lion's Head, Ontario · Isthmus Bay</p>
+        <p>A torn chart points to a secret hidden high above Isthmus Bay.</p>
         <div class="row">
           <button class="brass" type="button" data-mode="junior" data-testid="mode-junior" aria-pressed="true">Junior Detective</button>
           <button class="ghost" type="button" data-mode="senior" data-testid="mode-senior" aria-pressed="false">Senior Detective</button>
@@ -175,6 +175,7 @@ export class Interface {
         ${opts.hasSave ? `<div class="row"><button class="ghost" type="button" data-testid="continue-game">Continue</button></div>` : ""}
         <p class="status" data-testid="title-status">${esc(opts.status)}</p>
         <small>Drag to look · Tap or use WASD to walk · V changes view</small>
+        <p class="chapters"><a href="/">← Choose a chapter</a></p>
       </article>`;
     this.modal.replaceChildren(wrap);
     let mode: Difficulty = "junior";

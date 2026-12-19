@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#091f23" />
+    <title>Kaylee Drew · Choose a chapter</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cg fill='none' stroke='%23e8c56a' stroke-width='4'%3E%3Ccircle cx='13' cy='13' r='10'/%3E%3Cpath d='M20 20L30 30'/%3E%3C/g%3E%3C/svg%3E" />
+    <link rel="stylesheet" href="/chapter-1/src/chapters.css" />
+  </head>
+  <body>
+    <main>
+      <header>
+        <h1>Kaylee <em>Drew</em></h1>
+        <h2>Choose a chapter</h2>
+      </header>
+
+      <nav aria-label="Chapters">
+        <a class="chapter" href="/chapter-1/" data-testid="chapter-1">
+          <span class="scene">
+            <img src="/chapter-1/src/art/bluff.svg" alt="" />
+          </span>
+          <span class="details">
+            <span class="number">Chapter 1</span>
+            <span class="title">The Secret of<br /> the Lion’s Bluff</span>
+            <span class="teaser">Follow a keeper’s clues along the cliffs of Lion’s Head.</span>
+            <span class="action">Begin chapter</span>
+          </span>
+        </a>
+        <a class="chapter" href="/chapter-2/" data-testid="chapter-2">
+          <span class="scene">
+            <img src="/chapter-1/src/art/lodge.svg" alt="" />
+          </span>
+          <span class="details">
+            <span class="number">Chapter 2</span>
+            <span class="title">The Mystery of<br /> Frostpine Lodge</span>
+            <span class="teaser">A winter storm, a missing page and a trail across the ice.</span>
+            <span class="action">Begin chapter</span>
+          </span>
+        </a>
+        <button class="chapter preview" type="button" data-testid="chapter-3" aria-haspopup="dialog" aria-controls="remi">
+          <span class="scene">
+            <img src="/chapter-1/src/art/remi.svg" alt="" />
+          </span>
+          <span class="details">
+            <span class="number">Chapter 3</span>
+            <span class="title">The Case of<br /> Missing Remi</span>
+            <span class="teaser">The garden gate is open. Who stole Kaylee’s little Yorkie?</span>
+            <span class="action">Preview case</span>
+          </span>
+          <span class="ribbon">Coming soon</span>
+        </button>
+      </nav>
+
+      <svg class="ornament" viewBox="0 0 240 40" fill="none" stroke="currentColor" aria-hidden="true">
+        <path d="M0 20h94m52 0h94M81 16l5 4-5 4-5-4zM159 16l5 4-5 4-5-4z"/>
+        <circle cx="117" cy="16" r="12" stroke-width="2"/>
+        <path d="M109 16a8 8 0 0 1 8-8M125 24l10 10" stroke-width="2" stroke-linecap="round"/>
+        <path d="M129 28l6 6" stroke-width="5" stroke-linecap="round"/>
+      </svg>
+    </main>
+
+    <dialog id="remi" aria-labelledby="remi-title" aria-describedby="remi-story">
+      <img src="/chapter-1/src/art/remi.svg" alt="Remi, a black and tan Yorkshire terrier with a red collar" />
+      <div class="details">
+        <span class="number">Chapter 3 · Coming soon</span>
+        <h2 class="title" id="remi-title">Who Stole Remi?</h2>
+        <p id="remi-story">Kaylee’s Yorkie, Remi, always comes running when she shakes the treat tin. Tonight, the yard is silent. At the garden gate, tiny paw prints stop where a stranger’s boot prints begin.</p>
+        <p>The muddy trail leads out to the road and then doubles back. Who took Remi, and why did they come back?</p>
+        <form method="dialog"><button class="action">Back to chapters</button></form>
+      </div>
+    </dialog>
+    <script type="module">
+      const preview = document.querySelector("#remi");
+      document.querySelector(".preview").addEventListener("click", () => preview.showModal());
+    </script>
+  </body>
+</html>

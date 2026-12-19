@@ -1,6 +1,6 @@
 # Kaylee Drew — Chapter Plan
 
-Living checklist for the series. Chapter 1 is *The Secret of the Lion's Bluff* (Lion's Head, Ontario). Chapter 2 is *The Mystery of Frostpine Lodge* (planned).
+Living checklist for the series. Chapters 1 and 2 are playable; Chapter 3 has a story preview.
 
 Mark finished work with `[x]`. Leave anything still ahead as `[ ]`.
 
@@ -87,34 +87,41 @@ Lion's Head, Ontario (`44.985°N, 81.253°W`). Bruce Peninsula, Isthmus Bay, Nia
 
 ## Chapter 2 — The Mystery of Frostpine Lodge
 
-Planned winter chapter. Not started. A snowed-in lodge mystery that reuses Kaylee's notebook, phone, wardrobe, and co-op habits from Chapter 1.
+A snowed-in lodge mystery that reuses Kaylee's notebook, phone, wardrobe, and co-op habits from Chapter 1.
 
 ### Foundation
 
-- [ ] New `chapter-2/` Vite + TypeScript + Three.js client
-- [ ] Shared co-op server pattern, still fine in solo
-- [ ] Chapter select on the series landing page that links Chapter 1 and Chapter 2
-- [ ] Carry wardrobe unlocks forward as optional "suitcase" cosmetics
+- [x] New `chapter-2/` Vite + TypeScript + Three.js client
+- [x] Shared co-op server pattern, still fine in solo
+- [x] Chapter select on the series landing page that links Chapter 1 and Chapter 2
+- [x] Carry wardrobe unlocks forward as optional "suitcase" cosmetics
 
 ### Setting
 
-- [ ] Frostpine Lodge as a stylized snowbound great camp: timber hall, guest wing, frozen lake, boathouse, and pine ridge
-- [ ] Map of the lodge grounds with fast travel after the first visit
-- [ ] Snowfall, hearth light, ice that reads as cold without hiding the path
-- [ ] A night blizzard state, parallel to Chapter 1's Starlight Night
+- [x] Frostpine Lodge as a stylized snowbound great camp: timber hall, guest wing, frozen lake, boathouse, and pine ridge
+- [x] Chapter 1 atlas and minimap UI with Frostpine relief, 15 marked trails and fast travel after the first visit
+- [x] Eight searchable North Wing hotel rooms; Cedar, Birch and Summit lodges; Elk Meadow, Fox Pass and Silver Falls
+- [x] Snowfall, hearth light, ice that reads as cold without hiding the path
+- [x] A night blizzard state, parallel to Chapter 1's Starlight Night
 
 ### Story and puzzles
 
-- [ ] Inciting clue: a cracked skating lantern and a lodge register with one missing page
-- [ ] Four winter locals (innkeeper, ski patroller, retired violinist, night clerk) with schedules
-- [ ] Five close-up puzzles: hearth-tile mosaic, skate-blade cipher, register date lock, violin-interval box, and the frozen-lake lantern vault
-- [ ] Fair Junior checklist and stingier Senior hints
-- [ ] Second Chance for thin ice and the vault trap
-- [ ] Ending card that can mention both Lion's Head and Frostpine
+- [x] Inciting clue: a cracked skating lantern and a lodge register with one missing page
+- [x] Ten locals, including the hotel porter, archivist, postmaster, engineer, photographer and courier
+- [x] Trace a radio broadcast across the valley; collect seven new clues and six wearable items
+- [x] Five close-up puzzles: hearth-tile mosaic, skate-blade cipher, register date lock, violin-interval box, and the frozen-lake lantern vault
+- [x] Fair Junior checklist and stingier Senior hints
+- [x] Second Chance for thin ice and the vault trap
+- [x] Ending card that can mention both Lion's Head and Frostpine
 
 ### Systems to carry over
 
-- [ ] Inventory, wearable outfits, mirror, phone, notebook
-- [ ] 2-player sync, including a new cold-weather outfit
-- [ ] Procedural audio: fire, wind in the pines, distant ice, a quieter piano
-- [ ] Desktop and touch controls matched to Chapter 1
+- [x] Inventory, wearable outfits, mirror, phone, notebook
+- [x] 2-player sync, including a new cold-weather outfit
+- [x] Procedural audio: fire, wind in the pines, distant ice, a quieter piano
+- [x] Desktop and touch controls matched to Chapter 1
+
+## Chapter 3 — The Case of Missing Remi
+
+- [x] Chapter selection and story preview: who stole Kaylee’s Yorkie, Remi?
+- [ ] Playable investigation

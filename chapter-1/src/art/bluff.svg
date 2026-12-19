@@ -1,0 +1,75 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 320">
+  <defs>
+    <linearGradient id="sky" x2="0" y2="1">
+      <stop stop-color="#245b70"/><stop offset=".42" stop-color="#7ea5a0"/>
+      <stop offset=".76" stop-color="#f6b57d"/><stop offset="1" stop-color="#ffdb88"/>
+    </linearGradient>
+    <linearGradient id="lake" x2=".15" y2="1">
+      <stop stop-color="#80b9b3"/><stop offset=".45" stop-color="#2c8284"/><stop offset="1" stop-color="#104454"/>
+    </linearGradient>
+    <radialGradient id="glow">
+      <stop stop-color="#fff4ba"/><stop offset=".45" stop-color="#ffc67a" stop-opacity=".66"/>
+      <stop offset="1" stop-color="#ff9864" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="beam">
+      <stop stop-color="#fff4af" stop-opacity=".92"/><stop offset="1" stop-color="#ffe781" stop-opacity="0"/>
+    </linearGradient>
+    <path id="pine" d="M0-94l-5 22 3-1-8 15 5-1-9 17 8-4-12 20 10-3-15 17 18-4-2 6 6-2v12h3v-13l13 4-5-6 13 1L9-31l7 1L6-46l8 3-10-17 6 2-7-15 3 2z"/>
+    <g id="grove">
+      <use href="#pine" transform="translate(0 1) scale(.46 .63)"/><use href="#pine" transform="translate(15) scale(.43 .5)"/>
+      <use href="#pine" transform="translate(28) scale(.53 .76)"/><use href="#pine" transform="translate(44) scale(.5 .56)"/>
+      <use href="#pine" transform="translate(57) scale(.48 .43)"/><use href="#pine" transform="translate(65) scale(.4 .62)"/>
+    </g>
+  </defs>
+  <path fill="url(#sky)" d="M0 0h480v217H0z"/>
+  <circle cx="320" cy="165" r="149" fill="url(#glow)"/>
+  <circle cx="320" cy="165" r="34" fill="#fff2b8"/>
+  <path fill="#fff4cd" opacity=".26" d="M480 42q-25-10-52 2-18-4-41 9l-49 6 142 1zM0 65l35-3 13-5 18-1q10-7 37-4l25 6-42 3 41 3-127 5zM280 19l76-4 31 2z"/>
+  <path fill="#ffdb9c" opacity=".7" d="M389 133l-103-6 72-2q19-11 39-9 25-24 83-16v23zM256 148l-103-4 141-5zM232 172l99-4 50 2-45 2-56-1z"/>
+  <path fill="#486d72" d="M0 116l27-4 13 3 34-1 28 9 30 4-47 4 33 3-118 1zm480-38l-27 2-24 12-73 4 63 2-8 3 69-3z"/>
+  <path d="M237 86q9-4 17 4 4-9 15-11M279 67q5-3 12 2 4-7 11-7M265 100q5-2 10 2 3-5 8-6" fill="none" stroke="#163b45" stroke-width="2.2" stroke-linecap="round"/>
+  <path fill="#8e8580" d="M0 168l46-9 49 10 47 6 58 14 12 5 28-1 17 4 43 4H0zm480-38l-24 13-27-4-23 12-26 1-22 19-45 14-32 2-41 15h240z"/>
+  <g fill="#465b5f">
+    <use href="#grove" transform="translate(383 160) scale(.59 .37)"/>
+    <use href="#grove" transform="translate(422 147) scale(1 .52)"/>
+    <path d="M480 133l-43 8-13 5-42 6-12 13 1 6-20 7-2 11-23 5-9 12h163z"/>
+  </g>
+  <path fill="#ba845f" d="M452 145l-45 8-6 6-21 4 2 7-7 14 12-3 8-17 9 3 12-12zm-95 35l9-5-4 13-9 2z"/>
+  <path fill="url(#lake)" d="M0 202h480v118H0z"/>
+  <path fill="#ffdc8e" d="M248 202h107l-36 4 30 1-9 3-81-1 42-3zm48 12h46l-14 2-52 2 35 3 39 1-50 4-22-3-32-2 46-4zm5 20l23-2 29 1-35 3 12 2-64 4 30-5zm-21 16l73-4-36 6 16 2-51 2 15-3zm-21 18l52-5 39 1-32 5-16-1zm38 18l58-6-16 5-38 3z" opacity=".84"/>
+  <path fill="none" stroke="#b5e2cf" stroke-linecap="round" opacity=".75" d="M214 209h47m-36 7h29m-21 12l32-1m88-9l44-2m-27 9l48-1m-5 11l55-2m-82 14l27-2m-54 14l27-1m-4 31l44-3m-179-10l27-2m-1-22h16m40 48l26-2"/>
+  <path fill="#253f48" d="M480 159l-28 10-20 3-5 10-16 5-5 12-34 4-15 8 55 1 34-3 34-2z"/>
+  <path fill="#c3d3b5" d="M480 208l-116 5 47 1z"/>
+
+  <!-- Harbour light and keeper's house -->
+  <path fill="url(#beam)" d="M169 85l303-61v108L169 91z"/>
+  <path fill="#a98670" d="M104 164h61v40h-61z"/>
+  <path fill="#ffdda1" d="M91 169l16-16 16 16v34H91z"/>
+  <path fill="#883d31" d="M85 172l22-24h42l21 24h-49l-14-17-15 17z"/>
+  <path fill="#223b42" d="M99 180h8v9h-8zm34-4h8v13h-8z"/>
+  <path fill="#fdf0c5" d="M154 110h29l14 91h-57z"/>
+  <path fill="#889b93" d="M154 110h15l-1 92h-28z"/>
+  <path fill="#526c71" d="M154 110h7l-11 91h-10z"/>
+  <path fill="#a83c30" d="M155 108h28l2 13h-33zm-12 82h52l2 11h-57z"/>
+  <path fill="#182f3b" d="M162 136h7v13h-7zm10 65v-22q7-8 13 0v22zM143 102h51l-6 9h-39z"/>
+  <path fill="#fcb459" d="M156 81h25v22h-25z"/>
+  <path fill="#a53327" d="M148 81l20-14 21 14z"/>
+  <path fill="#283640" d="M149 81l19-14-5 14z"/>
+  <g fill="none" stroke="#1f323b" stroke-width="2.5">
+    <path d="M168 57v11m-19 13h39m-33 0v21m8-21v21m11-21v21m8-21v21"/>
+    <path stroke-width="1.6" d="M143 104V93h51v11m-45-11v10m39-10v10"/>
+  </g>
+  <circle cx="168" cy="89" r="28" fill="url(#glow)"/>
+  <circle cx="168" cy="89" r="6" fill="#fffce2"/>
+
+  <!-- Wind-carved limestone, pines and foreground rocks -->
+  <use href="#grove" fill="#2a5554" transform="translate(20 204) scale(1.24 1.39)"/>
+  <use href="#grove" fill="#173d42" transform="translate(-24 227) scale(1.49 1.88)"/>
+  <path fill="#253e45" d="M0 191l37 1 28-12 35 6 15 8 28 3 24-4 27 5 23 4 15 14-5 13 9 9-4 13 15 4 11 13 27 1 15 12-37 4-57 2-27 11-15 22H0z"/>
+  <path fill="#8f7260" d="M127 212l40-8 43 3 14 10-13 12 3 9-6 10 1-19-13-7-2 21-10 11 3-31-15-9-23 4zm98 29l-6 20 15-5zm-92 12l18-16 22 3-6 8-11-2-15 7zm94 15l18-6 16 9-17 3-6-6z"/>
+  <path fill="#ebae70" d="M147 204l24-4 38 3 13 6-33-2-12 4-17-4zm66 17l14-6-9 15zm18 35l12 2 6 7z"/>
+  <path fill="#0e2a31" d="M0 198l66-7 35 10 44-2-27 17 36 3 12 9-41 14 8 16 21 4 17 16 30 1 5 10 18 2 19 11 50 18H0zm480 70l-20 8-24-4-38 16-12 16-41 16h135z"/>
+  <use href="#grove" transform="translate(2 305) scale(1.55 1.24)" fill="#0a242b"/>
+  <use href="#pine" transform="translate(475 341) scale(1.35 1.08)" fill="#0a242b"/>
+  <path fill="#97ccbc" d="M218 286l43-4 43-2-23 6-35 1 17 3zm107 27l62-9-12 6z"/>
+</svg>

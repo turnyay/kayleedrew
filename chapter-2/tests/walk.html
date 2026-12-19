@@ -1,0 +1,97 @@
+<!doctype html>
+<meta charset="utf-8" />
+<title>Frostpine walking check</title>
+<pre>Loading winter trails…</pre>
+<canvas width="400" height="300"></canvas>
+<script type="module">
+  import { World } from "../src/game/world.ts";
+  import { Landscape } from "../src/game/landscape.ts";
+  import { LANDINGS, LODGES, TRAILS, inRoom } from "../src/game/geo.ts";
+  import { freshState } from "../src/game/state.ts";
+  import { ZONES } from "../shared/protocol.ts";
+  const output = document.querySelector("pre");
+  try {
+    const land = new Landscape();
+    const world = new World(document.querySelector("canvas"), land);
+    const state = freshState("Test", "junior");
+    let walks = 0;
+    const failures = [];
+    for (const equipment of [[], ["downhill-skis"]]) {
+      state.items = [...freshState("Test", "junior").items, ...equipment];
+      for (const dt of [0.016, 0.032])
+        for (const from of ZONES)
+          for (const to of ZONES) {
+            if (from === to) continue;
+            world.enter(from, "default", state);
+            world.follow(land.geo.route(world.pose(), to));
+            for (let i = 0; i < 16000 && world.following; i++) {
+              world.indoor = inRoom(world.px, world.pz);
+              if (world.integrate(dt, true).hazard) throw new Error(`${from} to ${to} crosses thin ice`);
+            }
+            const goal = LANDINGS[to];
+            if (Math.hypot(world.px - goal.x, world.pz - goal.z) > 0.4)
+              failures.push(`${from} to ${to} stopped at ${world.px}, ${world.pz}`);
+            walks++;
+          }
+    }
+    state.items = freshState("Test", "junior").items;
+    for (const [a, b] of TRAILS) {
+      const n = Math.ceil(Math.hypot(a.x - b.x, a.z - b.z) * 5);
+      for (let i = 0; i <= n; i++) {
+        const x = a.x + ((b.x - a.x) * i) / n,
+          z = a.z + ((b.z - a.z) * i) / n;
+        if (!land.free(x, z) || world.hazardAt(x, z)) {
+          failures.push(`Blocked trail at ${x}, ${z}`);
+          break;
+        }
+      }
+    }
+    for (const [zone, inside] of [
+      ...Object.entries(LODGES),
+      ...Array.from({ length: 8 }, (_, i) => ["hotel", { x: i * 6 - 21, z: -14.5 }]),
+    ]) {
+      world.enter(zone, "default", state);
+      for (const end of [inside, LANDINGS[zone]]) {
+        world.follow(land.geo.route(world.pose(), end));
+        for (let i = 0; i < 1500 && world.following; i++) {
+          world.indoor = inRoom(world.px, world.pz);
+          world.integrate(0.032, true);
+        }
+        if (Math.hypot(world.px - end.x, world.pz - end.z) > 0.4)
+          failures.push(`${zone} blocked to ${end.x},${end.z} at ${world.px},${world.pz}`);
+        walks++;
+      }
+    }
+    world.enter("hall", "default", state);
+    world.update(0.016, false);
+    const seen = new Set();
+    for (const time of ["day", "night"]) {
+      state.time = time;
+      world.enter("hall", "default", state);
+      for (const h of world.hotspots) {
+        if (!h.mesh.visible || seen.has(h.id)) continue;
+        seen.add(h.id);
+        let reachable = false;
+        for (let i = 0; i < 24; i++) {
+          const angle = (Math.PI * i) / 12;
+          const x = h.x + 1.75 * Math.sin(angle),
+            z = h.z + 1.75 * Math.cos(angle);
+          if (!land.free(x, z) || world.hazardAt(x, z)) continue;
+          world.place(x, z, angle);
+          if (world.nearest()?.id === h.id) {
+            reachable = true;
+            break;
+          }
+        }
+        if (!reachable) failures.push(`Can't reach ${h.id} with E`);
+      }
+    }
+    if (!world.hazardAt(14, 43)) failures.push("Missing thin ice hazard");
+    output.textContent = failures.length
+      ? failures.join("\n")
+      : `PASS: ${walks} walks, ${seen.size} interactions and thin ice.`;
+  } catch (e) {
+    output.textContent = e.stack;
+    throw e;
+  }
+</script>

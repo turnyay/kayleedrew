@@ -8,7 +8,6 @@ if (!canvas || !overlay) {
   throw new Error("The chapter could not find its stage.");
 }
 
-overlay.innerHTML = `<div class="survey-loading">Lion’s Head, Ontario<small>Loading the escarpment and bay…</small></div>`;
 loadLandscape().then(land => {
   new Game(canvas, overlay, land);
 }).catch((error) => {

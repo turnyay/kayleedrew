@@ -3,31 +3,32 @@ import { createServer } from "node:http";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { WebSocketServer, type WebSocket } from "ws";
-import {
-  cleanName,
-  parseClient,
-  type ClientMsg,
-  type Difficulty,
-  type FlagKey,
-  type ItemId,
-  type Outfit,
-  type PuzzleId,
-  type ServerMsg,
-  type TimeOfDay,
-  type ZoneId,
-} from "../shared/protocol.js";
+import * as bluff from "../shared/protocol.js";
+import * as lodge from "../../chapter-2/shared/protocol.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(__dirname, "..");
 const isProd = process.env.NODE_ENV === "production";
 const port = Number(process.env.PORT) || 5173;
 
+// The relay is shared, but each chapter validates its own outfits, clues and zones.
+function chapterFor(path: string) {
+  if (path === "/room") return { parseClient: bluff.parseClient, startingZone: "cottage" } as const;
+  if (path === "/chapter-2/room") return { parseClient: lodge.parseClient, startingZone: "hall" } as const;
+}
+
+type ClientMsg = bluff.ClientMsg | lodge.ClientMsg;
+type ServerMsg =
+  | Exclude<bluff.ServerMsg | lodge.ServerMsg, { t: "progress" | "peer" }>
+  | ({ t: "progress" } & Pick<Room, "time" | "items" | "flags" | "puzzles">)
+  | ({ t: "peer" } & Pick<Player, "id" | "name" | "outfit" | "zone" | "x" | "z" | "yaw">);
+
 type Player = {
   id: string;
   name: string;
   ws: WebSocket;
-  outfit: Outfit;
-  zone: ZoneId;
+  outfit: bluff.Outfit | lodge.Outfit;
+  zone: bluff.ZoneId | lodge.ZoneId;
   x: number;
   z: number;
   yaw: number;
@@ -37,11 +38,12 @@ type Player = {
 
 type Room = {
   code: string;
-  mode: Difficulty;
-  time: TimeOfDay;
-  items: ItemId[];
-  flags: FlagKey[];
-  puzzles: PuzzleId[];
+  path: string;
+  mode: bluff.Difficulty | lodge.Difficulty;
+  time: bluff.TimeOfDay | lodge.TimeOfDay;
+  items: (bluff.ItemId | lodge.ItemId)[];
+  flags: (bluff.FlagKey | lodge.FlagKey)[];
+  puzzles: (bluff.PuzzleId | lodge.PuzzleId)[];
   players: Player[];
 };
 
@@ -133,13 +135,16 @@ function handle(room: Room, player: Player, message: ClientMsg): void {
 
 const app = express();
 const server = createServer(app);
-const wss = new WebSocketServer({ server, path: "/room" });
+const wss = new WebSocketServer({ server });
 
 app.get("/health", (_req, res) => {
   res.type("text/plain").send("ok");
 });
 
-wss.on("connection", (ws) => {
+wss.on("connection", (ws, req) => {
+  const roomPath = req.url?.split("?")[0] ?? "";
+  const chapter = chapterFor(roomPath);
+  if (!chapter) return ws.close(1008, "Unknown chapter");
   let player: Player | null = null;
   let room: Room | null = null;
   ws.on("message", (data) => {
@@ -151,7 +156,7 @@ wss.on("connection", (ws) => {
     } catch {
       return;
     }
-    const message = parseClient(raw);
+    const message = chapter.parseClient(raw);
     if (!message) return;
     if (!room || !player) {
       if (message.t !== "create" && message.t !== "join") {
@@ -161,6 +166,7 @@ wss.on("connection", (ws) => {
       if (message.t === "create") {
         room = {
           code: makeCode(),
+          path: roomPath,
           mode: message.mode,
           time: "day",
           items: [],
@@ -171,7 +177,7 @@ wss.on("connection", (ws) => {
         rooms.set(room.code, room);
       } else {
         const found = rooms.get(message.code);
-        if (!found) {
+        if (!found || found.path !== roomPath) {
           send(ws, { t: "error", message: "No room uses that code." });
           return;
         }
@@ -184,10 +190,10 @@ wss.on("connection", (ws) => {
       const joined = room;
       player = {
         id: Math.random().toString(36).slice(2, 8),
-        name: cleanName(message.name),
+        name: message.name,
         ws,
         outfit: message.outfit,
-        zone: "cottage",
+        zone: chapter.startingZone,
         x: 0,
         z: 1,
         yaw: 0,
@@ -213,25 +219,21 @@ wss.on("connection", (ws) => {
   });
 });
 
+app.get(["/", "/index.html"], (req, _res, next) => {
+  req.url = "/chapter-1/chapters.html";
+  next();
+});
+app.get(/^\/chapter-[12]$/, (req, res) => res.redirect(`${req.path}/`));
+
 if (isProd) {
-  const dist = path.join(root, "dist");
-  app.use(express.static(dist));
-  app.use((req, res, next) => {
-    if (req.method !== "GET") {
-      next();
-      return;
-    }
-    res.sendFile(path.join(dist, "index.html"), (error) => {
-      if (error) next();
-    });
-  });
+  app.use(express.static(path.join(root, "dist")));
 } else {
   const { createServer: createViteServer } = await import("vite");
   const vite = await createViteServer({
-    root,
-    appType: "spa",
+    configFile: path.join(root, "vite.config.ts"),
     server: { middlewareMode: true, hmr: false },
   });
+  app.get("/tests/walk.html", (_req, res) => res.redirect("/chapter-1/tests/walk.html"));
   app.use(vite.middlewares);
 }
 

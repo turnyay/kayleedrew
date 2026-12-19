@@ -1,0 +1,114 @@
+<!doctype html>
+<meta charset="utf-8" />
+<title>Frostpine auto-test regression</title>
+<pre>Checking skiing and playing the case…</pre>
+<canvas width="480" height="320"></canvas>
+<div id="overlay"></div>
+<script type="module">
+  import { Game } from "../src/game/Game.ts";
+  import { GameState, freshState } from "../src/game/state.ts";
+  import { Landscape } from "../src/game/landscape.ts";
+  import { tasks } from "../src/game/content.ts";
+
+  const output = document.querySelector("pre");
+  const check = (ok, message) => {
+    if (!ok) throw new Error(message);
+  };
+  // Run the real frame loop with a controlled clock, without saving or
+  // spending GPU time on several minutes of intermediate frames.
+  const raf = window.requestAnimationFrame;
+  window.requestAnimationFrame = () => 0;
+  GameState.prototype.persist = () => {};
+  try {
+    const land = new Landscape();
+    const game = new Game(document.querySelector("canvas"), document.querySelector("#overlay"), land);
+    const world = game.world;
+    game.audio.muted = true;
+    world.renderer.render = () => {};
+    const frame = (ms = 160) => game.frame(game.last + ms);
+    const click = (id) => document.querySelector(`[data-testid="${id}"]`).click();
+    const toggle = () => click("auto-test");
+    const downhill = (gear, method, direction = 1, z = 17) => {
+      const state = freshState("Test", "junior");
+      if (gear) state.items.push("downhill-skis");
+      world.enter("hall", "default", state);
+      world.place(0, z, direction === 1 ? 0 : Math.PI, true);
+      if (method === "map") world.follow(land.geo.route(world.pose(), "lake"));
+      else if (method === "click") world.moveTo({ x: 0, z: z + 12 });
+      else {
+        world.key(true, "KeyW");
+        world.key(true, "ShiftLeft");
+      }
+      world.update(0.16, true);
+      check(
+        world.rig.skis.every((ski) => ski.visible === world.skiing),
+        "Ski mesh disagrees with movement",
+      );
+      return Math.abs(world.pose().z - z);
+    };
+    for (const method of ["keys", "click", "map"]) {
+      const normal = downhill(false, method);
+      check(!world.skiing, `Free skis before pickup: ${method}`);
+      const faster = downhill(true, method);
+      check(world.skiing && faster > normal && faster > 1.6, `No downhill boost: ${method}, ${normal} → ${faster}`);
+    }
+    downhill(true, "keys", -1, 19);
+    check(!world.skiing, "Uphill skiing");
+    downhill(true, "keys", 1, 33);
+    check(!world.skiing, "Skiing on flat ice");
+    downhill(true, "keys", 1, 1);
+    check(!world.skiing, "Skiing indoors");
+
+    const results = [];
+    for (const mode of ["junior", "senior"]) {
+      game.begin(freshState("Test", mode));
+      game.closePanel();
+      toggle();
+      let paused = false,
+        pausedPuzzle = false,
+        distance = 0,
+        skiDistance = 0;
+      let previous = world.pose();
+      for (let i = 0; i < 40000 && game.auto; i++) {
+        frame(mode === "junior" ? 160 : 1000 / 60);
+        const pose = world.pose();
+        const d = Math.hypot(pose.x - previous.x, pose.z - previous.z);
+        check(d < 4, "Unexpected jump during auto-test");
+        distance += d;
+        if (world.skiing) skiDistance += d;
+        previous = pose;
+        if (!paused && game.state.has("downhill-skis") && world.following) {
+          toggle();
+          for (let j = 0; j < 10; j++) frame();
+          check(!game.auto && world.px === pose.x && world.pz === pose.z, "Pause failed");
+          toggle();
+          paused = true;
+        }
+        if (!pausedPuzzle && game.activePuzzle === "hearth" && game.auto?.inputs.length === 8) {
+          toggle();
+          for (let j = 0; j < 10; j++) frame();
+          check(!game.auto && game.activePuzzle === "hearth", "A puzzle click escaped after pause");
+          toggle();
+          check(game.activePuzzle === "hearth" && game.auto.inputs.length === 8, "Lost puzzle progress on resume");
+          pausedPuzzle = true;
+        }
+      }
+      const todo = tasks(game.state.data)
+        .filter((t) => !t.done)
+        .map((t) => t.id);
+      check(
+        game.phase === "ending" && !game.auto && !todo.length,
+        `${mode} ${game.phase} at ${world.px}, ${world.pz}: ${document.querySelector("#toast").textContent}, remaining: ${todo}`,
+      );
+      check(paused && pausedPuzzle && skiDistance > 100 && distance > 2000, "Missing movement, skiing or pause coverage");
+      check(!game.state.data.uvOn, "Auto-test left the UV lamp running");
+      results.push(`${mode}: ${Math.round(distance)} m, ${Math.round(skiDistance)} m skiing`);
+    }
+    output.textContent = `PASS: keyboard, click, map and both complete auto-tests with pause/resume. ${results.join("; ")}`;
+  } catch (error) {
+    output.textContent = error.stack;
+    throw error;
+  } finally {
+    window.requestAnimationFrame = raf;
+  }
+</script>

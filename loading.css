@@ -1,0 +1,12 @@
+.survey-loading {
+  display: grid;
+  place-content: center;
+  gap: 0.5em;
+  height: 100%;
+  padding: 1rem;
+  background: #122d29;
+  color: #ffedc3;
+  text-align: center;
+  font: clamp(1rem, 4.6vw, 1.6rem)/1.3 Palatino, "Palatino Linotype", "Book Antiqua", Georgia, serif;
+  letter-spacing: 0.04em;
+}

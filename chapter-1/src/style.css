@@ -25,11 +25,6 @@ button { cursor: pointer; }
   background: #d7b48a;
 }
 #overlay { position: fixed; inset: 0; pointer-events: none; z-index: 2; }
-.survey-loading {
-  height: 100%; text-align: center; align-content: center; background: #122d29;
-  color: #ffedc3; letter-spacing: .08em; font-size: 1.6rem;
-}
-.survey-loading small { display: block; margin-top: 1rem; font: 14px system-ui; color: #bcd6ca; }
 #hud, #markers { position: absolute; inset: 0; pointer-events: none; }
 #modal { position: absolute; inset: 0; pointer-events: none; }
 #modal > * { pointer-events: auto; }
@@ -189,6 +184,8 @@ button { cursor: pointer; }
 .cover input::placeholder { color: #d3d5bb; }
 .cover .status { margin: 12px 0 0; color: #ffdc96; }
 .cover small { font: 12px system-ui; }
+.cover .chapters { margin: 10px 0 0; }
+.cover .chapters a { color: #ffdc96; font: 12px system-ui; text-decoration: none; border-bottom: 1px solid #ffdc9666; }
 .cover button:hover { filter: brightness(1.14); }
 
 #identity, #top-actions, #bag, #zoom .icon, .mobile-toggle {

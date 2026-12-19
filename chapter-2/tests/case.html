@@ -1,0 +1,152 @@
+<!doctype html>
+<meta charset="utf-8" />
+<title>Frostpine case regression</title>
+<pre>Playing both difficulties…</pre>
+<canvas width="360" height="240"></canvas>
+<div id="overlay"></div>
+<script type="module">
+  import { Game } from "../src/game/Game.ts";
+  import { GameState, freshState } from "../src/game/state.ts";
+  import { tasks } from "../src/game/content.ts";
+  import { Landscape } from "../src/game/landscape.ts";
+  import { inRoom } from "../src/game/geo.ts";
+
+  // Exercise the actual dialog and puzzle controls without touching a player's save.
+  GameState.prototype.persist = () => {};
+  const output = document.querySelector("pre");
+  const overlay = document.querySelector("#overlay");
+  try {
+    const game = new Game(document.querySelector("canvas"), overlay, new Landscape());
+    game.audio.muted = true;
+    const world = game.world;
+    function control(id) {
+      const el = overlay.querySelector(`[data-testid="${id}"]`);
+      if (!el || el.disabled) throw Error(`${id} unavailable: ${game.phase} ${game.ui.modal.textContent}`);
+      return el;
+    }
+    function click(id, count = 1) {
+      for (let i = 0; i < count; i++) control(id).click();
+    }
+    function use(id) {
+      if (game.phase !== "play") throw Error(`${id} attempted during ${game.phase}`);
+      const h = world.hotspots.find((h) => h.id === id && h.mesh.visible);
+      if (!h) throw Error(`${id} not found`);
+      for (let i = 0; i < 24; i++) {
+        const a = (i * Math.PI) / 12;
+        const x = h.x + 1.6 * Math.sin(a),
+          z = h.z + 1.6 * Math.cos(a);
+        if (!world.land.free(x, z) || world.hazardAt(x, z) || inRoom(x, z) !== inRoom(h.x, h.z)) continue;
+        world.place(x, z, a);
+        if (world.nearest()?.id !== id) continue;
+        window.dispatchEvent(new KeyboardEvent("keydown", { code: "KeyE" }));
+        return;
+      }
+      throw Error(`No approach to ${id}`);
+    }
+    const close = () => click("puzzle-close");
+    const submit = () => {
+      click("puzzle-submit");
+      close();
+    };
+    for (const mode of ["junior", "senior"]) {
+      game.begin(freshState("Test", mode));
+      if (game.phase === "talk") click("choice-1");
+      else close();
+      use("npc:innkeeper");
+      click("choice-0");
+      click("choice-0");
+      use("pickup:field-kit");
+      use("inspect:notice");
+      close();
+      use("puzzle:hearth");
+      [1, 1, 2, 3, 1, 1, 2, 1, 1].forEach((n, i) => click(`tile-${i}`, n));
+      submit();
+      use("puzzle:register");
+      [1, 2, 2, 4].forEach((n, i) => click(`digit-up-${i}`, n));
+      submit();
+      use("npc:porter");
+      click("choice-0");
+      for (const id of ["pickup:postcard", "inspect:telegram", "pickup:brass-token", "inspect:ledger", "pickup:trail-map"]) {
+        use(id);
+        close();
+      }
+      for (const [item, slot] of [
+        ["plum-cardigan", "torso"],
+        ["glacier-knit", "torso"],
+        ["pine-parka", "outer"],
+        ["aviators", "glasses"],
+        ["summit-beanie", "hat"],
+        ["berry-pants", "pants"],
+      ]) {
+        use(`pickup:${item}`);
+        game.useItem(item);
+        if (game.state.data.outfit[slot] !== (slot === "glasses" ? true : item)) throw Error(`Failed to equip ${item}`);
+      }
+      use("inspect:bedside");
+      close();
+      use("npc:violinist");
+      click("choice-0");
+      use("puzzle:violin");
+      for (const note of "CEDGE") click(`note-${note}`);
+      submit();
+      use("npc:patroller");
+      click("choice-0");
+      use("inspect:skis");
+      close();
+      click("uv-toggle");
+      use("inspect:locker");
+      close();
+      use("puzzle:skates");
+      [..."PINE"].forEach((letter, i) => (control(`blade-${i}`).value = letter));
+      submit();
+      use("inspect:ice");
+      close();
+      use("pickup:cracked-lantern");
+      close();
+      use("clock");
+      use("npc:clerk");
+      click("choice-0");
+      use("puzzle:vault");
+      if (!game.ui.modal.textContent.includes("engineer")) throw Error("Vault opened before the relay investigation");
+      close();
+      use("npc:photographer");
+      click("choice-0");
+      use("pickup:film-strip");
+      close();
+      use("npc:archivist");
+      click("choice-0");
+      use("pickup:wax-seal");
+      close();
+      use("npc:postmaster");
+      click("choice-0");
+      use("npc:courier");
+      click("choice-0");
+      use("pickup:relay-tape");
+      close();
+      use("npc:engineer");
+      click("choice-0");
+      click("choice-0");
+      if (game.state.has("signal-key")) throw Error("Incorrect answer earned the signal key");
+      use("npc:engineer");
+      click("choice-1");
+      click("choice-0");
+      use("puzzle:vault");
+      for (const n of [4, -5, 6]) {
+        click(n > 0 ? "vault-forward" : "vault-back", Math.abs(n));
+        click("vault-pin");
+      }
+      submit();
+      use("npc:innkeeper");
+      click("choice-1");
+      click("choice-1");
+      control("ending-card");
+      const missing = tasks(game.state.data).filter((t) => !t.done);
+      if (missing.length) throw Error(`Unfinished: ${missing.map((t) => t.id)}`);
+      click("return-lake");
+    }
+    output.textContent = `PASS: Junior and Senior, all ${tasks(game.state.data).length} tasks, six new wearables, five puzzles and the ending.`;
+  } catch (e) {
+    output.textContent = e.stack;
+    throw e;
+  }
+</script>
