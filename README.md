@@ -34,13 +34,23 @@ Local mode installs locked dependencies with `npm ci` in `chapter-1` and starts 
 
 1. Create a plain **Ubuntu 24.04 LTS** instance (not a Bitnami image). Attach a static public IP. Allow inbound TCP **80** and **443** in Lightsail and any active host firewall. Restrict SSH (22) to administrators. Leave 5173 private.
 2. Point the `kayleedrew.com` **A** record to that IP and wait for it to resolve. Only set an AAAA record if IPv6 also reaches this server. The certificate covers `kayleedrew.com`, not `www`.
-3. Copy the **whole repository** to the instance, including `chapter-1`, `chapter-2`, `chapter-3`, `shared`, `deploy` and the root files. Skip `node_modules` and `dist`. SSH in as `ubuntu` and run from the project root, replacing the email with your own:
+3. Lightsail Ubuntu has **no login password**. Do not type a password at an SSH or `sudo` prompt. Use one of these:
+
+**Easiest:** in the Lightsail console, open the instance and click **Connect using SSH**. That browser terminal logs in as `ubuntu` with no password. Copy the whole repository there, including `chapter-1`, `chapter-2`, `chapter-3`, `shared`, `deploy` and the root files, then:
 
 ```bash
 ./deploy.sh main you@example.com
 ```
 
-Run without `sudo`; the script requests it for system changes. First deployment accepts the Let's Encrypt terms and uses the supplied email (or prompts for it). It installs Node.js 24 via NodeSource, Nginx and Certbot, builds all three chapters, and starts the game under systemd on `127.0.0.1:5173`. Nginx redirects HTTP to HTTPS and proxies the game and co-op WebSockets. Leave port 80 open for automatic certificate renewals.
+**From this computer:** download the region default key from Lightsail **Account → SSH keys**, then:
+
+```bash
+LIGHTSAIL_HOST=your.static.ip LIGHTSAIL_KEY=~/Downloads/LightsailDefaultKey-your-region.pem ./deploy.sh main you@example.com
+```
+
+If a terminal asks for `ubuntu@...'s password`, it is missing the key. Connect with `ssh -i /path/to/key.pem ubuntu@your.static.ip`. If `sudo` asks for a password, you are not the default `ubuntu` user; reconnect with the Lightsail **Connect using SSH** button.
+
+The script uses passwordless `sudo` for system changes. First deployment accepts the Let's Encrypt terms and uses the supplied email (or prompts for it). It installs Node.js 24 via NodeSource, Nginx and Certbot, builds all three chapters, and starts the game under systemd on `127.0.0.1:5173`. Nginx redirects HTTP to HTTPS and proxies the game and co-op WebSockets. Leave port 80 open for automatic certificate renewals.
 
 To update, refresh the source on the instance and run `./deploy.sh main` again. It deploys the files on disk, not a particular Git branch. Each deployment switches `/opt/kayleedrew/current` to the new build, restarts the game and checks HTTPS locally. A failed health check switches back to the previous release if available. Restarting disconnects active co-op rooms; browser saves are unaffected.
 
