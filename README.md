@@ -10,36 +10,46 @@ You play as Kaylee Drew, a curious detective with a notebook, a phone full of fr
 | --- | --- | --- | --- |
 | 1 | **The Secret of the Lion's Bluff** | Lion's Head, Ontario — Isthmus Bay, the Bruce Trail, and the Niagara Escarpment (`44.985°N, 81.253°W`) | Playable |
 | 2 | **The Mystery of Frostpine Lodge** | A snowed-in lodge in a fictional mountain valley | Playable |
-| 3 | **The Case of Missing Remi** | Who stole Kaylee’s Yorkie? | Story preview |
+| 3 | **The Case of Missing Remi** | Bramblewick, a lakeside harbour town below the high orchards | Playable |
 
 Chapter 1 takes place in one continuous Lion's Head landscape. Walk from Main Street along Moore Street and McCurdy Drive, then climb the Bruce Trail to the lookout without a scene change. The mystery includes a day-and-night cycle, close-up puzzles, a wearable wardrobe, phone-a-friend hints, Second Chance, and optional two-player co-op.
 
 Chapter 2 begins in Timber Hall. A torn page threatens the future of the local skating rink, and a cracked lantern has turned up on the ice. Interview ten locals and follow the evidence across 1.44 km² of snowy mountain trails. The case has 25 objectives and five puzzles, with a checklist and extra hints on Junior.
 
+Chapter 3 begins at Rose Cottage. Kaylee's Yorkie, Remi, has disappeared. Trace a parcel through the shops and post office, climb into the high orchards, then follow the evidence back to the harbour. The case has 26 objectives, five puzzles and 17 wardrobe pieces.
+
 ## Play
 
-From this repository:
+From the repository root with Bash, Node.js (24 LTS recommended) and npm:
 
 ```bash
-cd chapter-1
-npm install
-npm run dev
+./deploy.sh local
 ```
 
-Then open [the chapter selector](http://localhost:5173). The single server hosts [Chapter 1](http://localhost:5173/chapter-1/) and [Chapter 2](http://localhost:5173/chapter-2/). Saves and co-op rooms are separate. Chapter 2 offers to unpack winter versions of any eligible clothes from your Chapter 1 save.
+Then open [the chapter selector](http://localhost:5173). The single server hosts [Chapter 1](http://localhost:5173/chapter-1/), [Chapter 2](http://localhost:5173/chapter-2/) and [Chapter 3](http://localhost:5173/chapter-3/). Saves and co-op rooms are separate. Chapters 2 and 3 offer to unpack seasonal versions of eligible clothes from the previous chapter.
 
-`npm run dev` starts the game and the co-op room server together. Solo play works in the same session. To play with a friend on the same machine or network, one detective creates a 4-letter room and the other joins it.
+Local mode installs locked dependencies with `npm ci` in `chapter-1` and starts `npm run dev` in the foreground. Stop with Ctrl+C. By default it also listens on the LAN for co-op: one detective creates a 4-letter room and the other joins it. For this computer only, use `BIND_HOST=127.0.0.1 ./deploy.sh local`. Set `PORT` to change the port.
 
-A production build:
+### Deploy to AWS Lightsail
+
+1. Create a plain **Ubuntu 24.04 LTS** instance (not a Bitnami image). Attach a static public IP. Allow inbound TCP **80** and **443** in Lightsail and any active host firewall. Restrict SSH (22) to administrators. Leave 5173 private.
+2. Point the `kayleedrew.com` **A** record to that IP and wait for it to resolve. Only set an AAAA record if IPv6 also reaches this server. The certificate covers `kayleedrew.com`, not `www`.
+3. Copy the **whole repository** to the instance, including `chapter-1`, `chapter-2`, `chapter-3`, `shared`, `deploy` and the root files. Skip `node_modules` and `dist`. SSH in as `ubuntu` and run from the project root, replacing the email with your own:
 
 ```bash
-cd chapter-1
-npm install
-npm run build
-npm start
+./deploy.sh main you@example.com
 ```
 
-`npm run build` typechecks the project and bundles the client. `npm start` serves that bundle and the co-op server.
+Run without `sudo`; the script requests it for system changes. First deployment accepts the Let's Encrypt terms and uses the supplied email (or prompts for it). It installs Node.js 24 via NodeSource, Nginx and Certbot, builds all three chapters, and starts the game under systemd on `127.0.0.1:5173`. Nginx redirects HTTP to HTTPS and proxies the game and co-op WebSockets. Leave port 80 open for automatic certificate renewals.
+
+To update, refresh the source on the instance and run `./deploy.sh main` again. It deploys the files on disk, not a particular Git branch. Each deployment switches `/opt/kayleedrew/current` to the new build, restarts the game and checks HTTPS locally. A failed health check switches back to the previous release if available. Restarting disconnects active co-op rooms; browser saves are unaffected.
+
+```bash
+curl -fsS https://kayleedrew.com/health   # expect ok; run from outside Lightsail
+sudo journalctl -u kayleedrew -n 60
+sudo nginx -t
+sudo certbot renew --dry-run
+```
 
 ### How to play Chapter 1
 
@@ -65,6 +75,15 @@ The fictional cottage replaces a mapped house on the inland side of Bruin Street
 - Use the lodge clock (`T`) to switch between Snowfall and Night Blizzard. The staff follow different schedules. `F` switches on the UV lamp once you have the field kit.
 - Stay off the dark cracked ice. Second Chance restores your last safe position after a fall or a vault trap.
 
+### How to play Chapter 3
+
+- Walk into Rose Cottage, speak to Mrs Finch and pick up the field kit. Check the two workbenches for evidence and take the trail skates for faster downhill travel.
+- Open the map (`M`) for ten stops in town. **Show region** reveals Cider Mill, Split Pine Pass, Russet Orchard and Fern Glasshouse. Solid lines are town streets; dashed lines are trails. Pick a destination and press **Walk**. Visit once to unlock **Go**.
+- The Old Mail Trail leaves the west end of Rose Lane. The pass has a clue on the trail sign. Follow Apple Run and Nursery Ridge, then take Bell Trail downhill into town. The skates switch back to walking or running on the level streets.
+- Use `F` to reveal invisible ink, `T` to switch between Harvest Day and Lantern Night, and `N` to compare evidence before making an accusation. A wrong guess lets you try again. Second Chance protects your progress at the shoreline and the final lock.
+- Close the opening poster and choose **Auto-test** beside **Map** (under **Kit** on small screens) to watch the investigation. This advances your current save and co-op room. Pause with `Esc` or **Pause test**.
+- After the reunion, choose **Take Remi home** to keep exploring together.
+
 ## Project layout
 
 ```
@@ -74,6 +93,8 @@ chapter-1/                Series launcher, Vite build and Chapter 1 client
 chapter-1/server/         Shared web and co-op server
 chapter-1/public/geo/     Static Lion's Head layout (no API keys)
 chapter-2/src/game/       Frostpine terrain, lodge, characters and case
+chapter-3/src/game/       Bramblewick, Remi, festival characters and case
+shared/                   Chapters 2 and 3: movement, atlas and pathfinding
 chapter-*/shared/         Per-chapter co-op protocols
 ```
 
@@ -88,3 +109,5 @@ With `npm run dev` running, open [the walking check](http://localhost:5173/tests
 For Frostpine, open the [walking check](http://localhost:5173/chapter-2/tests/walk.html) and [case check](http://localhost:5173/chapter-2/tests/case.html). They exercise the routes and interactions, then play through the case on both difficulties without writing to your save. Run `node --test ../chapter-2/tests/room.mjs` from `chapter-1` for the winter co-op check.
 
 The [accelerated auto-test check](http://localhost:5173/chapter-2/tests/auto.html) runs both difficulties without writing saves or rendering intermediate frames. It checks ski speed and visibility, guided movement, pausing on the trail and mid-puzzle, and completion of all objectives.
+
+For Bramblewick, open the [walking and wardrobe check](http://localhost:5173/chapter-3/tests/walk.html) and [no-save playthrough](http://localhost:5173/chapter-3/tests/auto.html). From `chapter-1`, run `node --test tests/room.mjs ../chapter-2/tests/room.mjs ../chapter-3/tests/room.mjs` to exercise all three co-op protocols.

@@ -47,7 +47,7 @@ h1 em {
   color: transparent;
   text-shadow: none;
 }
-header h2, .number, .ribbon {
+header h2, .number {
   font: 600 .7rem/1.4 system-ui, sans-serif;
   text-transform: uppercase;
   letter-spacing: .21em;
@@ -85,7 +85,7 @@ button, a {
   cursor: pointer;
   text-decoration: none;
 }
-.chapter, dialog {
+.chapter {
   background: linear-gradient(160deg, #1b4944, #102f30 65%, #0b2529);
   border: 1px solid var(--edge);
   border-radius: 14px;
@@ -114,7 +114,7 @@ button, a {
   inset: 0;
   background: linear-gradient(transparent 72%, #081b2166);
 }
-.scene img, dialog img {
+.scene img {
   display: block;
   width: 100%;
   aspect-ratio: 3 / 2;
@@ -153,7 +153,7 @@ button, a {
   letter-spacing: -.03em;
   line-height: 1.05;
 }
-.teaser, dialog p {
+.teaser {
   color: var(--mist);
   text-wrap: pretty;
   line-height: 1.42;
@@ -190,18 +190,6 @@ button, a {
   background: currentColor;
   transition: transform .25s;
 }
-.preview .action { background: transparent; color: var(--gold); border-color: var(--edge); }
-.ribbon {
-  position: absolute;
-  top: 18px;
-  right: 0;
-  padding: 7px 13px 7px 20px;
-  font-size: .63rem;
-  letter-spacing: .16em;
-  color: #fff0cd;
-  background: #783832;
-  clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%, 8px 50%);
-}
 .ornament {
   display: block;
   width: 212px;
@@ -209,17 +197,6 @@ button, a {
   opacity: .85;
   margin: clamp(20px, 4vh, 46px) auto 0;
 }
-dialog {
-  width: min(430px, 92vw);
-  max-height: 90dvh;
-  padding: 0;
-  text-align: center;
-}
-dialog img { max-height: 32dvh; object-position: 50% 42%; }
-dialog::backdrop { background: #020d12d9; }
-dialog p { margin: 6px 0; }
-dialog form { width: 100%; margin-top: 16px; }
-body:has(dialog[open]) { overflow: hidden; }
 :focus-visible { outline: 3px solid var(--cream); outline-offset: 5px; }
 @media (hover: hover) {
   .chapter:hover {
@@ -254,7 +231,6 @@ body:has(dialog[open]) { overflow: hidden; }
   .chapter .title { font-size: clamp(1.2rem, 5.3vw, 1.8rem); margin: 10px 0 14px; }
   .chapter .action { width: 95%; min-height: 34px; font-size: .87rem; gap: 6px; margin-top: 0; }
   .chapter .action::after { width: 15px; }
-  .ribbon { top: auto; bottom: 16px; right: auto; left: 0; padding: 6px 14px 6px 10px; font-size: .56rem; clip-path: polygon(0 0, 100% 0, calc(100% - 7px) 50%, 100% 100%, 0 100%); }
   .ornament { margin-top: 20px; width: 154px; }
 }
 @media (prefers-reduced-motion: reduce) {

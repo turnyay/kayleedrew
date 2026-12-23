@@ -1,0 +1,91 @@
+<!doctype html>
+<meta charset="utf-8" />
+<title>Bramblewick trail and interaction checks</title>
+<pre>Walking the village…</pre>
+<canvas width="480" height="320"></canvas>
+<script type="module">
+  import { World } from "../src/game/world.ts";
+  import { Landscape } from "../src/game/landscape.ts";
+  import { LANDINGS, SITES, TRAILS, SHORE, rooms, lots, inTown, TOWN_Y } from "../src/game/geo.ts";
+  import { freshState } from "../src/game/state.ts";
+  import { ZONES, WEAR_IDS, equipItem, parseOutfit } from "../shared/protocol.ts";
+  const output = document.querySelector("pre");
+  try {
+    const land = new Landscape();
+    const world = new World(document.querySelector("canvas"), land);
+    const state = freshState("Test", "junior");
+    const failures = [];
+    const local = ZONES.filter((key) => inTown(SITES[key].x, SITES[key].z));
+    if (local.length !== 10) failures.push("Expected ten town stops");
+    for (const { x, z } of [...lots, ...local.map((key) => SITES[key])]) {
+      if (Math.abs(land.foot(x, z) - TOWN_Y) > 0.07) failures.push(`Uneven town plot ${x},${z}`);
+    }
+    for (const { x, z } of lots) if (land.free(x, z)) failures.push(`Missing storefront collision ${x},${z}`);
+    let walks = 0;
+    function walk(to, label) {
+      const end = typeof to === "string" ? LANDINGS[to] : to;
+      world.follow(land.geo.route(world.pose(), to));
+      for (let i = 0; i < 16000 && world.following; i++) {
+        if (world.integrate(0.032, true).hazard) throw Error(`${label} crosses deep water`);
+      }
+      if (Math.hypot(world.px - end.x, world.pz - end.z) > 0.4)
+        failures.push(`${label} stopped at ${world.px}, ${world.pz}`);
+      walks++;
+    }
+    for (const [a, b] of TRAILS) {
+      const n = Math.ceil(Math.hypot(a.x - b.x, a.z - b.z) * 5);
+      for (let i = 0; i <= n; i++) {
+        const x = a.x + ((b.x - a.x) * i) / n,
+          z = a.z + ((b.z - a.z) * i) / n;
+        if (!land.free(x, z) || world.hazardAt(x, z)) {
+          failures.push(`Blocked trail at ${x}, ${z}`);
+          break;
+        }
+      }
+    }
+    for (const equipment of [[], ["trail-skates"]]) {
+      state.items = [...freshState("Test", "junior").items, ...equipment];
+      for (const from of ZONES) {
+        for (const to of ZONES) {
+          if (from === to) continue;
+          world.enter(from, "default", state);
+          walk(to, `${from} to ${to}`);
+        }
+      }
+      for (const zone of rooms) {
+        world.enter(zone, "default", state);
+        walk(SITES[zone], `Enter ${zone}`);
+        walk(zone, `Leave ${zone}`);
+      }
+    }
+    state.items = freshState("Test", "junior").items;
+    world.enter("home", "default", state);
+    const pickups = world.hotspots.map((h) => h.id);
+    for (const id of WEAR_IDS) {
+      if (!state.items.includes(id) && !pickups.includes(`pickup:${id}`)) failures.push(`Missing wardrobe item ${id}`);
+      const outfit = equipItem(state.outfit, id);
+      if (!parseOutfit(outfit) || JSON.stringify(outfit) === JSON.stringify(state.outfit))
+        failures.push(`Cannot equip ${id}`);
+      world.setOutfit(outfit);
+    }
+    for (const hot of world.hotspots) {
+      const site = ZONES.find((key) => Math.hypot(SITES[key].x - hot.x, SITES[key].z - hot.z) < 9);
+      world.enter(site, "default", state);
+      const path = world.approach(hot.id)?.path;
+      if (!path) {
+        failures.push(`Missing path to ${hot.id}`);
+        continue;
+      }
+      world.follow(path);
+      for (let i = 0; i < 1000 && world.following; i++) world.integrate(0.032, true);
+      if (world.nearest()?.id !== hot.id) failures.push(`Cannot interact with ${hot.id} using E`);
+    }
+    if (!world.hazardAt(0, SHORE)) failures.push("Missing water hazard");
+    output.textContent = failures.length
+      ? failures.join("\n")
+      : `PASS: ${walks} walks, ${pickups.length} interactions, ${WEAR_IDS.length} wearables and shoreline.`;
+  } catch (error) {
+    output.textContent = error.stack;
+    throw error;
+  }
+</script>

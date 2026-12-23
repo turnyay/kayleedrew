@@ -5,21 +5,25 @@ import { fileURLToPath } from "node:url";
 import { WebSocketServer, type WebSocket } from "ws";
 import * as bluff from "../shared/protocol.js";
 import * as lodge from "../../chapter-2/shared/protocol.js";
+import * as bramble from "../../chapter-3/shared/protocol.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(__dirname, "..");
 const isProd = process.env.NODE_ENV === "production";
 const port = Number(process.env.PORT) || 5173;
+const bindHost = process.env.BIND_HOST || "0.0.0.0";
 
 // The relay is shared, but each chapter validates its own outfits, clues and zones.
 function chapterFor(path: string) {
   if (path === "/room") return { parseClient: bluff.parseClient, startingZone: "cottage" } as const;
   if (path === "/chapter-2/room") return { parseClient: lodge.parseClient, startingZone: "hall" } as const;
+  if (path === "/chapter-3/room") return { parseClient: bramble.parseClient, startingZone: "home" } as const;
 }
 
-type ClientMsg = bluff.ClientMsg | lodge.ClientMsg;
+type ClientMsg = bluff.ClientMsg | lodge.ClientMsg | bramble.ClientMsg;
 type ServerMsg =
-  | Exclude<bluff.ServerMsg | lodge.ServerMsg, { t: "progress" | "peer" }>
+  | Exclude<bluff.ServerMsg | lodge.ServerMsg | bramble.ServerMsg, { t: "progress" | "peer" | "ping" }>
+  | ({ t: "ping"; from: string } & Pick<Player, "zone" | "x" | "z">)
   | ({ t: "progress" } & Pick<Room, "time" | "items" | "flags" | "puzzles">)
   | ({ t: "peer" } & Pick<Player, "id" | "name" | "outfit" | "zone" | "x" | "z" | "yaw">);
 
@@ -27,8 +31,8 @@ type Player = {
   id: string;
   name: string;
   ws: WebSocket;
-  outfit: bluff.Outfit | lodge.Outfit;
-  zone: bluff.ZoneId | lodge.ZoneId;
+  outfit: bluff.Outfit | lodge.Outfit | bramble.Outfit;
+  zone: bluff.ZoneId | lodge.ZoneId | bramble.ZoneId;
   x: number;
   z: number;
   yaw: number;
@@ -41,9 +45,9 @@ type Room = {
   path: string;
   mode: bluff.Difficulty | lodge.Difficulty;
   time: bluff.TimeOfDay | lodge.TimeOfDay;
-  items: (bluff.ItemId | lodge.ItemId)[];
-  flags: (bluff.FlagKey | lodge.FlagKey)[];
-  puzzles: (bluff.PuzzleId | lodge.PuzzleId)[];
+  items: (bluff.ItemId | lodge.ItemId | bramble.ItemId)[];
+  flags: (bluff.FlagKey | lodge.FlagKey | bramble.FlagKey)[];
+  puzzles: (bluff.PuzzleId | lodge.PuzzleId | bramble.PuzzleId)[];
   players: Player[];
 };
 
@@ -223,7 +227,7 @@ app.get(["/", "/index.html"], (req, _res, next) => {
   req.url = "/chapter-1/chapters.html";
   next();
 });
-app.get(/^\/chapter-[12]$/, (req, res) => res.redirect(`${req.path}/`));
+app.get(/^\/chapter-[123]$/, (req, res) => res.redirect(`${req.path}/`));
 
 if (isProd) {
   app.use(express.static(path.join(root, "dist")));
@@ -237,6 +241,6 @@ if (isProd) {
   app.use(vite.middlewares);
 }
 
-server.listen(port, "0.0.0.0", () => {
-  console.log(`Kaylee Drew is awake at http://127.0.0.1:${port}`);
+server.listen(port, bindHost, () => {
+  console.log(`Kaylee Drew is awake at http://${bindHost === "0.0.0.0" ? "127.0.0.1" : bindHost}:${port}`);
 });

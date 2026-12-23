@@ -1,0 +1,53 @@
+@import "../../chapter-2/src/style.css";
+:root {
+  --pine: #333f28;
+  --brass: #b48040;
+  --paper: #fff4db;
+}
+#identity,
+#top-actions,
+#bag,
+#zoom .icon,
+.mobile-toggle,
+#auto-objective:not(:empty) {
+  background: #302525e6;
+  border-color: #efb769a6;
+}
+.cover {
+  background: linear-gradient(90deg, #231623fa, #341b20cc 32%, #552d1c40 64%, transparent);
+}
+.cover .eyebrow {
+  color: #ffc276;
+}
+.cover h2 {
+  color: #ffdda6;
+}
+.atlas-field .atlas-area {
+  position: absolute;
+  top: 9px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #123d37;
+  color: #fff8df;
+  border: 1px solid #eab86a;
+  border-radius: 20px;
+  padding: 8px 14px;
+  font: 600 13px system-ui;
+  white-space: nowrap;
+}
+.card-scene {
+  background: radial-gradient(ellipse at 50% 30%, #623c28, #291824);
+}
+.reunion {
+  display: block;
+  width: 100%;
+  height: clamp(100px, 22vh, 240px);
+  object-fit: cover;
+  object-position: 50% 47%;
+  border-radius: 12px;
+}
+@media (max-width: 800px) {
+  .cover {
+    background: linear-gradient(transparent 16%, #291a25ac 43%, #241820f7 72%);
+  }
+}

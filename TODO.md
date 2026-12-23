@@ -1,6 +1,6 @@
 # Kaylee Drew — Chapter Plan
 
-Living checklist for the series. Chapters 1 and 2 are playable; Chapter 3 has a story preview.
+Living checklist for the series. Chapters 1, 2 and 3 are playable.
 
 Mark finished work with `[x]`. Leave anything still ahead as `[ ]`.
 
@@ -123,5 +123,7 @@ A snowed-in lodge mystery that reuses Kaylee's notebook, phone, wardrobe, and co
 
 ## Chapter 3 — The Case of Missing Remi
 
-- [x] Chapter selection and story preview: who stole Kaylee’s Yorkie, Remi?
-- [ ] Playable investigation
+- [x] Playable from the chapter selector, with independent saves and co-op rooms
+- [x] Bramblewick: ten harbour town stops, four mountain destinations, marked trails, downhill skates and autumn wardrobe
+- [x] Five puzzles, witness interviews, evidence-based accusation and Remi’s rescue
+- [x] Junior and Senior Auto-test playthroughs and a post-case companion

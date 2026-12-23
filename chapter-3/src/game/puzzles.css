@@ -1,0 +1,273 @@
+.fp-shade.bw-shade {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  place-items: center;
+  padding: max(8px, env(safe-area-inset-top)) 8px max(8px, env(safe-area-inset-bottom));
+  background: radial-gradient(ellipse, #38201566, #201911c9);
+  pointer-events: auto;
+}
+.bw-shade .bw-puzzle {
+  --bw-ink: #362619;
+  --bw-rust: #86381e;
+  --bw-green: #21453c;
+  --bw-paper: #fffae9;
+  width: min(100%, 546px);
+  max-height: 100%;
+  padding: clamp(12px, 3.6vw, 24px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  text-align: center;
+  color: var(--bw-ink);
+  background: radial-gradient(ellipse at top, #fffdf1, #f9edd4 82%, #edd5ac);
+  border: 5px double #a1753f;
+  border-radius: 16px;
+  box-shadow: inset 0 0 0 2px #fff4da, 0 15px 50px #1d09077d;
+}
+.bw-puzzle:focus { outline: none; }
+.bw-puzzle h2 { margin: 0; line-height: 1.12; font-size: clamp(23px, 5vw, 31px); }
+.bw-place {
+  margin: 0 0 6px;
+  color: var(--bw-rust);
+  font: 700 11px/1.4 system-ui;
+  letter-spacing: .14em;
+  text-transform: uppercase;
+}
+.bw-lead, .bw-witness { max-width: 49ch; margin: 8px auto 13px; line-height: 1.36; }
+.bw-body { display: grid; justify-items: center; gap: 12px; }
+.bw-witness { font-style: italic; color: var(--bw-green); margin: 0; }
+.bw-actions { display: flex; justify-content: center; flex-wrap: wrap; gap: 6px; }
+.bw-puzzle button { min-height: 44px; min-width: 0; touch-action: manipulation; }
+.bw-actions button { padding-inline: 12px; font-weight: 600; }
+.bw-actions .ghost { color: var(--bw-ink); background: #fff9e977; border-color: #865d3d66; }
+.bw-puzzle button:disabled { opacity: .5; cursor: default; }
+.bw-puzzle button:enabled:hover { filter: brightness(1.08); }
+.bw-puzzle button:enabled:active { transform: translateY(1px); }
+.bw-puzzle button:is(:focus-visible, .auto-focus) {
+  position: relative;
+  z-index: 1;
+  outline: 3px solid #e07617;
+  outline-offset: 2px;
+  box-shadow: 0 0 0 2px #fff8cb;
+}
+.bw-status { min-height: 1.3em; margin: 10px 0; color: var(--bw-rust); font: 600 14px/1.3 system-ui; }
+
+/* Garden rubbings on buff cards, numbered in the corner in red pencil. */
+.bw-rubbings { width: 100%; display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+.bw-rubbing {
+  position: relative;
+  display: grid;
+  align-content: start;
+  justify-items: center;
+  gap: 4px;
+  padding: 9px;
+  border: 1px solid #ad8861;
+  border-radius: 5px;
+  background: linear-gradient(115deg, #fff5d7, #f2e0bd);
+  box-shadow: 0 2px 3px #37140621;
+}
+.bw-rubbing svg { width: clamp(42px, 9vh, 65px); fill: #643d22; }
+.bw-rubbing strong { line-height: 1.15; font-size: clamp(15px, 3.6vw, 18px); }
+.bw-rubbing span { font: 13px/1.3 system-ui; }
+.bw-order {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 25px;
+  border-radius: 50%;
+  color: var(--bw-rust);
+  border: 1px dashed;
+  font: bold italic 18px/23px Georgia, serif;
+}
+.bw-rubbing[aria-pressed="true"] {
+  background: var(--bw-paper);
+  border-color: var(--bw-rust);
+  box-shadow: inset 0 0 0 1px var(--bw-rust);
+}
+.bw-rubbing[aria-pressed="true"] .bw-order { border-style: solid; background: var(--bw-rust); color: white; }
+
+/* Enamel station board, perforated ticket and punch keys. */
+.bw-timetable {
+  width: min(100%, 412px);
+  padding: 3px 8px;
+  border: 4px ridge #976532;
+  background: linear-gradient(#244b41, #16352e);
+  color: #fff8e5;
+  font: 600 clamp(12px, 3.1vw, 15px)/1.45 system-ui;
+}
+.bw-timetable > div { display: grid; grid-template-columns: 1.5fr 1fr 1fr; text-align: left; padding: 4px 0; }
+.bw-timetable b { text-align: center; font-variant-numeric: tabular-nums; }
+.bw-timetable span:last-child { text-align: right; }
+.bw-timetable > div:first-child { font: bold 14px Georgia, serif; color: #ffda86; }
+.bw-timetable > div + div { border-top: 1px solid #fbe3b138; }
+.bw-timetable .bw-highlight { color: #ffda86; }
+.bw-ticket {
+  display: flex;
+  align-items: center;
+  justify-content: space-evenly;
+  width: min(100%, 352px);
+  padding: 6px;
+  border-block: 3px double #a55736;
+  background: #fee1b1;
+  color: #66321e;
+  text-transform: uppercase;
+  font: bold 11px/1.4 system-ui;
+  letter-spacing: .07em;
+}
+.bw-ticket b { padding-inline: 10px; border-inline: 1px dashed; font: bold 26px/1.4 monospace; letter-spacing: .1em; }
+.bw-punches {
+  width: min(100%, 318px);
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 6px;
+}
+.bw-punch {
+  border: 2px solid #966537;
+  padding: 0;
+  border-radius: 12px;
+  background: linear-gradient(#fffdf1, #eed9a7);
+  box-shadow: 0 2px #643d24, inset 0 0 0 2px #fff8dc;
+  font: bold 21px/1 Georgia, serif;
+}
+
+/* Type wheels seated in the side of an apple crate. */
+.bw-crate {
+  width: min(100%, 386px);
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: clamp(4px, 1.8vw, 10px);
+  padding: 4px clamp(6px, 2vw, 14px) 14px;
+  border: 4px ridge #995926;
+  border-radius: 5px;
+  background:
+    repeating-linear-gradient(2deg, #87461513 0 2px, transparent 2px 6px),
+    linear-gradient(#ecc58d, #d7a467 28%, #90512e 29%, #cd9057 30%, #ae703c);
+  box-shadow: 0 4px 7px #411f142e;
+}
+.bw-wheel { display: grid; }
+.bw-stencil { font: 900 34px/1.55 monospace; color: #4b2c19; text-shadow: 1px 1px #f9d396; }
+.bw-turn {
+  padding: 0;
+  border: 1px solid #39251c;
+  border-radius: 7px 7px 0 0;
+  background: linear-gradient(#694532, #322720);
+  color: #ffe1a1;
+  font: bold 17px monospace;
+}
+.bw-turn:last-child { border-radius: 0 0 7px 7px; background: linear-gradient(#322720, #694532); }
+.bw-type {
+  font: 700 34px/1.5 Georgia, serif;
+  color: #211912;
+  border-inline: 2px solid #39251c;
+  background: linear-gradient(#a5865e, #fff9dc 30%, #fcefc5 75%, #b3996a);
+}
+.bw-key { color: #613718; font: 600 13px system-ui; white-space: pre-wrap; }
+
+/* A cast-brass peal. The silhouette, pitch label and written roll all work muted. */
+.bw-bells {
+  width: min(100%, 404px);
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  padding: 5px;
+  gap: 6px;
+  border-top: 8px ridge #aa6a36;
+  background: linear-gradient(#162e2a, #375b4f);
+  border-radius: 6px 6px 10px 10px;
+}
+.bw-rope {
+  display: grid;
+  justify-items: center;
+  grid-template-rows: clamp(88px, 16vh, 118px) auto;
+  padding: 0 0 8px;
+  border: 0;
+  border-radius: 6px;
+  color: var(--bw-paper);
+  background: #ffffff08;
+  text-transform: capitalize;
+}
+.bw-rope:is(:hover, :active) { background: #ffe18e26; }
+.bw-bell {
+  position: relative;
+  width: 82%;
+  max-width: 108px;
+  height: 82%;
+  transform-origin: center top;
+  background: linear-gradient(90deg, #7f4019, #dd9742 22%, #ffea92 42%, #be7226 78%, #ffe58e);
+  clip-path: polygon(45% 0, 55% 0, 55% 12%, 70% 16%, 81% 30%, 87% 66%, 99% 80%, 99% 87%, 59% 87%, 56% 97%, 50% 100%, 44% 97%, 41% 87%, 1% 87%, 1% 80%, 13% 66%, 19% 30%, 30% 16%, 45% 12%);
+}
+.bw-bell::before { content: ""; position: absolute; inset: 72% 0 22%; border-block: 2px solid #7f481585; }
+.bw-middle { width: 67%; height: 68%; }
+.bw-high { width: 53%; height: 54%; }
+.bw-notes {
+  width: min(100%, 404px);
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  font: bold clamp(12px, 3vw, 15px)/2.2 system-ui;
+  color: var(--bw-green);
+  border-block: 2px solid #a78155;
+  text-transform: capitalize;
+}
+.bw-notes span + span { border-left: 1px dashed #a78155; }
+
+/* The carrier's brass keepers clamp down on three woven ribbons. */
+.bw-lock {
+  display: grid;
+  gap: 11px;
+  width: min(100%, 382px);
+  padding: 14px 9px;
+  border: 4px ridge #b0783b;
+  border-radius: 11px;
+  background: linear-gradient(105deg, #402716, #844d2d 52%, #442518);
+  box-shadow: 0 3px 6px #2a140c3d;
+}
+.bw-stop {
+  display: grid;
+  grid-template-columns: 24px repeat(3, 1fr);
+  align-items: center;
+  gap: 6px;
+  color: #ffe5ab;
+  background: linear-gradient(transparent 42%, #291711 43% 57%, transparent 58%);
+}
+.bw-stop b { background: #462515; border-radius: 50%; font: bold 14px/24px Georgia, serif; }
+.bw-ribbon {
+  padding: 0;
+  color: #fff;
+  font: 700 14px system-ui;
+  text-transform: capitalize;
+  background: repeating-linear-gradient(45deg, #ffffff0b 0 2px, transparent 2px 4px) var(--silk);
+  border: 2px solid #30170c;
+  border-radius: 4px;
+  box-shadow: inset 0 0 0 2px #ffffff33, 0 2px 4px #210d07a8;
+}
+.bw-blue { --silk: #245880; }
+.bw-red { --silk: #942729; }
+.bw-gold { --silk: #e0ad3d; color: #39200d; }
+.bw-ribbon[aria-pressed="true"] {
+  position: relative;
+  border-color: #ffe596;
+  box-shadow: inset 0 0 0 2px #fffbe070, 0 0 0 2px #9a671e;
+}
+.bw-ribbon[aria-pressed="true"]::before {
+  content: "✓";
+  position: absolute;
+  top: -8px;
+  right: -4px;
+  width: 18px;
+  color: #342110;
+  background: #ffea9b;
+  border-radius: 50%;
+  line-height: 18px;
+}
+@media (max-width: 400px) {
+  .bw-actions button { padding-inline: 8px; font-size: 14px; }
+  .bw-rubbing { padding: 7px 5px; }
+  .bw-rubbing span { font-size: 12px; }
+  .bw-ticket b { font-size: 22px; padding-inline: 6px; }
+}
+@media (max-height: 530px) {
+  .bw-shade .bw-puzzle { padding-block: 10px; }
+  .bw-body { gap: 8px; }
+  .bw-lead { margin-block: 5px 8px; }
+  .bw-status { margin-block: 6px; }
+}

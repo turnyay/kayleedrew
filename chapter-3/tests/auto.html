@@ -1,0 +1,131 @@
+<!doctype html>
+<meta charset="utf-8" />
+<title>Bramblewick auto-test regression</title>
+<pre>Checking gliding and playing the case…</pre>
+<canvas width="480" height="320"></canvas>
+<div id="overlay"></div>
+<script type="module">
+  import { Game } from "../src/game/Game.ts";
+  import { GameState, freshState, migrateTownSave } from "../src/game/state.ts";
+  import { LANDINGS } from "../src/game/geo.ts";
+  import { Landscape } from "../src/game/landscape.ts";
+  import { tasks } from "../src/game/content.ts";
+
+  const output = document.querySelector("pre");
+  const check = (ok, message) => {
+    if (!ok) throw new Error(message);
+  };
+  // Run the real frame loop with a controlled clock, without saving or
+  // spending GPU time on several minutes of intermediate frames.
+  const raf = window.requestAnimationFrame;
+  window.requestAnimationFrame = () => 0;
+  GameState.prototype.persist = () => {};
+  try {
+    const land = new Landscape();
+    const game = new Game(document.querySelector("canvas"), document.querySelector("#overlay"), land);
+    const world = game.world;
+    game.audio.muted = true;
+    world.renderer.render = () => {};
+    const frame = (ms = 160) => game.frame(game.last + ms);
+    const click = (id) => document.querySelector(`[data-testid="${id}"]`).click();
+    const toggle = () => click("auto-test");
+    const results = [];
+    const remi = world.scene.getObjectByName("Remi");
+    const ink = world.scene.getObjectByName("Invisible ink");
+    for (const mode of ["junior", "senior"]) {
+      game.begin(freshState("Test", mode));
+      game.closePanel();
+      game.interact("puzzle:kennel");
+      check(game.phase === "inspect" && !remi.visible, "Carrier could be opened without evidence");
+      game.closePanel();
+      toggle();
+      let paused = false,
+        pausedPuzzle = false,
+        wrongGuess = false,
+        secondChance = false,
+        sawInk = false,
+        distance = 0,
+        glideDistance = 0;
+      let previous = world.pose();
+      for (let i = 0; i < 40000 && game.auto; i++) {
+        frame(mode === "junior" ? 160 : 1000 / 60);
+        const pose = world.pose();
+        const d = Math.hypot(pose.x - previous.x, pose.z - previous.z);
+        check(d < 4, "Unexpected jump during auto-test");
+        distance += d;
+        if (world.gliding) glideDistance += d;
+        previous = pose;
+        if (game.state.data.uvOn && ink.visible && world.zone === "glasshouse") sawInk = true;
+        if (!wrongGuess && game.node?.choices.length === 3) {
+          toggle();
+          click("choice-0");
+          click("choice-0");
+          check(!game.state.flagged("accused") && game.phase === "play", "Wrong accusation advanced the case");
+          wrongGuess = true;
+          toggle();
+        }
+        if (!secondChance && game.activePuzzle === "kennel") {
+          toggle();
+          for (const id of ["stop-0-blue", "stop-1-gold", "stop-2-red", "puzzle-submit"]) click(id);
+          check(game.phase === "fatal" && !remi.visible, "Bad combination opened the carrier");
+          click("second-chance");
+          check(game.state.has("ribbon") && game.state.flagged("confession"), "Second Chance lost evidence");
+          secondChance = true;
+          toggle();
+        }
+        if (!paused && game.state.has("trail-skates") && world.following) {
+          toggle();
+          for (let j = 0; j < 10; j++) frame();
+          check(!game.auto && world.px === pose.x && world.pz === pose.z, "Pause failed");
+          toggle();
+          paused = true;
+        }
+        if (!pausedPuzzle && game.activePuzzle === "tracks" && game.auto?.inputs.length === 3) {
+          toggle();
+          for (let j = 0; j < 10; j++) frame();
+          check(!game.auto && game.activePuzzle === "tracks", "A puzzle click escaped after pause");
+          toggle();
+          check(game.activePuzzle === "tracks" && game.auto.inputs.length === 3, "Lost puzzle progress on resume");
+          pausedPuzzle = true;
+        }
+      }
+      const todo = tasks(game.state.data)
+        .filter((t) => !t.done)
+        .map((t) => t.id);
+      check(
+        game.phase === "ending" && !game.auto && !todo.length,
+        `${mode} ${game.phase} at ${world.px}, ${world.pz}: ${document.querySelector("#toast").textContent}, remaining: ${todo}`,
+      );
+      check(paused && pausedPuzzle && glideDistance > 100 && distance > 2000, "Missing movement, gliding or pause coverage");
+      check(sawInk && !game.state.data.uvOn && !ink.visible, "UV evidence did not react to the lamp");
+      check(wrongGuess && secondChance, "Failure paths not covered");
+      check(game.state.data.flags.includes("confession") && game.state.data.puzzles.length === 5, "Missing evidence");
+      check(game.state.has("mail-route") && game.state.has("trail-bow"), "Skipped town or mountain evidence");
+      check(game.state.data.visited.includes("pass") && game.state.data.visited.includes("post"), "Missed new destinations");
+      const legacy = structuredClone(game.state.data);
+      Object.assign(legacy, { version: 1, zone: "tower", x: 388, z: -340 });
+      legacy.items = legacy.items.filter((id) => !["mail-route", "trail-bow"].includes(id));
+      legacy.notes = legacy.notes.filter((note) => !["mail-route", "trail-bow"].includes(note.id));
+      migrateTownSave(legacy);
+      check(
+        legacy.x === LANDINGS.tower.x && legacy.z === LANDINGS.tower.z && tasks(legacy).every((t) => t.done),
+        "Old save lost position or case progress",
+      );
+      check(document.querySelector('[data-testid="ending-card"]').textContent.includes("Felix Vale"), "Culprit missing");
+      click("return-home");
+      frame();
+      check(
+        remi.visible && Math.hypot(remi.position.x - world.px, remi.position.z - world.pz) < 1.2 && world.zone === "home",
+        "Remi didn't come home",
+      );
+      check(world.nearest()?.id !== "npc:remi", "Companion blocked normal interactions");
+      results.push(`${mode}: ${Math.round(distance)} m, ${Math.round(glideDistance)} m gliding`);
+    }
+    output.textContent = `PASS: both complete auto-tests with pause/resume. ${results.join("; ")}`;
+  } catch (error) {
+    output.textContent = error.stack;
+    throw error;
+  } finally {
+    window.requestAnimationFrame = raf;
+  }
+</script>
