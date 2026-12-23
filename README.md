@@ -32,8 +32,8 @@ Local mode installs locked dependencies with `npm ci` in `chapter-1` and starts 
 
 ### Deploy to AWS Lightsail
 
-1. Create a plain **Ubuntu 24.04 LTS** instance (not a Bitnami image). Attach a static public IP. Allow inbound TCP **80** and **443** in Lightsail and any active host firewall. Restrict SSH (22) to administrators. Leave 5173 private.
-2. Point the `kayleedrew.com` **A** record to that IP and wait for it to resolve. Only set an AAAA record if IPv6 also reaches this server. The certificate covers `kayleedrew.com`, not `www`.
+1. Use the Ubuntu instance that already serves other sites, or create a plain **Ubuntu 24.04 LTS** instance. Allow inbound TCP **80** and **443**. Leave 5173 private.
+2. Point the `kayleedrew.com` **A** record to that same public IP and wait for it to resolve. The certificate covers `kayleedrew.com`, not `www`.
 3. Lightsail Ubuntu has **no login password**. Do not type a password at an SSH or `sudo` prompt. Use one of these:
 
 **Easiest:** in the Lightsail console, open the instance and click **Connect using SSH**. That browser terminal logs in as `ubuntu` with no password. Copy the whole repository there, including `chapter-1`, `chapter-2`, `chapter-3`, `shared`, `deploy` and the root files, then:
@@ -50,15 +50,21 @@ LIGHTSAIL_HOST=your.static.ip LIGHTSAIL_KEY=~/Downloads/LightsailDefaultKey-your
 
 If a terminal asks for `ubuntu@...'s password`, it is missing the key. Connect with `ssh -i /path/to/key.pem ubuntu@your.static.ip`. If `sudo` asks for a password, you are not the default `ubuntu` user; reconnect with the Lightsail **Connect using SSH** button.
 
-The script uses passwordless `sudo` for system changes. First deployment accepts the Let's Encrypt terms and uses the supplied email (or prompts for it). It installs Node.js 24 via NodeSource, Nginx and Certbot, builds all three chapters, and starts the game under systemd on `127.0.0.1:5173`. Nginx redirects HTTP to HTTPS and proxies the game and co-op WebSockets. Leave port 80 open for automatic certificate renewals.
+The script uses passwordless `sudo` for system changes. It builds all three chapters and starts the game under systemd on `127.0.0.1:5173`.
+
+If this machine already runs Caddy for `advance.finance`, deploy leaves Caddy in place, keeps the existing Node install, and adds a `kayleedrew.com` site that proxies to the game, including co-op WebSockets. Caddy requests the Let's Encrypt certificate. Do not install Nginx on that shared server.
+
+On a machine with no Caddy, deploy still uses Nginx and Certbot. First Nginx deployment accepts the Let's Encrypt terms and uses the supplied email.
+
+Leave port 80 open for certificate renewals.
 
 To update, refresh the source on the instance and run `./deploy.sh main` again. It deploys the files on disk, not a particular Git branch. Each deployment switches `/opt/kayleedrew/current` to the new build, restarts the game and checks HTTPS locally. A failed health check switches back to the previous release if available. Restarting disconnects active co-op rooms; browser saves are unaffected.
 
 ```bash
 curl -fsS https://kayleedrew.com/health   # expect ok; run from outside Lightsail
+curl -fsS https://advance.finance/        # existing site should still respond
 sudo journalctl -u kayleedrew -n 60
-sudo nginx -t
-sudo certbot renew --dry-run
+sudo journalctl -u caddy -n 60
 ```
 
 ### How to play Chapter 1

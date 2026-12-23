@@ -1,0 +1,9 @@
+kayleedrew.com {
+	encode gzip
+	reverse_proxy 127.0.0.1:5173 {
+		transport http {
+			read_timeout 1h
+			write_timeout 1h
+		}
+	}
+}
