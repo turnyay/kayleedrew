@@ -167,7 +167,7 @@ export class World {
     this.renderer.toneMappingExposure = 1.05;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.setClearColor("#e7c49a");
-    this.streetLife = new StreetLife((x, z) => land.ground(x, z));
+    this.streetLife = new StreetLife(land);
     this.scene.add(land.group, this.sites, this.streetLife.group);
     const water = new THREE.Mesh(
       new THREE.PlaneGeometry(24000, 24000, 48, 48),
@@ -585,7 +585,8 @@ export class World {
       this.renderer.domElement.animate([{ opacity: 0.18 }, { opacity: 1 }], { duration: 265, easing: "ease-out" });
     }
     this.land.update(this.px, this.pz, this.skyUniforms.uTime, this.time === "day");
-    this.streetLife.update(this.clock, { x: this.px, z: this.pz });
+    if (this.streetLife.update(this.clock, { x: this.px, z: this.pz }, this.time === "night"))
+      this.sun.shadow.needsUpdate = true;
     this.skyUniforms.uTime.value = this.clock;
     for (const group of this.sites.children) {
       if (group === this.exterior && this.indoor) continue;

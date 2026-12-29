@@ -1,0 +1,93 @@
+<!doctype html>
+<meta charset="utf-8" />
+<title>Street life regression</title>
+<link rel="icon" href="data:," />
+<pre id="result">Checking street life…</pre>
+<script type="module">
+  import { Population } from "../population";
+  import { populate } from "../routes";
+  import * as valley from "../../../chapter-2/src/game/geo";
+  import * as village from "../../../chapter-3/src/game/geo";
+  import * as toronto from "../../../chapter-4/src/layout";
+  import * as coast from "../../../chapter-5/src/map";
+  import * as canals from "../../../chapter-6/src/city";
+
+  const output = document.querySelector("#result");
+  const check = (ok, message) => {
+    if (!ok) throw Error(message);
+  };
+  const land = { foot: () => 0, free: () => true };
+  const dry = () => false;
+
+  function crowd(chapter, region, hazard) {
+    const pop = new Population(chapter, land, hazard);
+    const map = { TRAILS: [], TRAIL_NAMES: [] };
+    for (const { name, points } of region.roads ?? []) {
+      for (let i = 1; i < points.length; i++) {
+        map.TRAILS.push([points[i - 1], points[i]]);
+        map.TRAIL_NAMES.push(name);
+      }
+    }
+    populate(pop, chapter, region.TRAILS ? region : map);
+    return pop;
+  }
+
+  function sample(pop, x, z, night = false) {
+    let bikes = 0,
+      people = 0,
+      cars = 0,
+      dogs = 0,
+      skiers = 0;
+    const cast = pop.cast;
+    const original = { person: cast.person, vehicle: cast.vehicle, dog: cast.dog };
+    cast.person = (kind) => {
+      people++;
+      if (kind === "bike") bikes++;
+      if (kind === "skier") skiers++;
+    };
+    cast.vehicle = () => cars++;
+    cast.dog = (_seed, _phase, _time, running) => {
+      if (!running) return;
+      const { x, z } = cast.frame.position;
+      check(x > -40 && x < 14 && z > 28 && z < 82, "Loose dog outside CityPlace fence");
+      dogs++;
+    };
+    for (let i = 0; i < 100; i++) pop.update(i * 0.16, x, z, night);
+    Object.assign(cast, original);
+    return { bikes, people, cars, dogs, skiers };
+  }
+
+  try {
+    const lodge = sample(crowd(2, valley, valley.thinIce), 0, 12);
+    const town = sample(crowd(3, village, village.deepWater), 0, 330);
+    const park = sample(crowd(4, toronto, toronto.water), 0, 36);
+    const evening = sample(crowd(4, toronto, toronto.water), 0, 36, true);
+    const market = sample(crowd(5, coast, coast.water), 102, 84);
+    const forest = sample(crowd(5, coast, coast.water), -360, -430);
+    const dam = sample(crowd(6, canals, canals.water), 120, -450);
+    check(!lodge.cars && lodge.skiers, "Wrong traffic at Frostpine");
+    check(town.cars && town.bikes && town.people, "Bramblewick streets are empty");
+    check(park.dogs === 800 && park.people > evening.people, "Dog run or night population");
+    check(park.cars > town.cars && dam.bikes > park.bikes, "City traffic mix");
+    check(market.people > forest.people && !forest.cars && !forest.bikes, "Rainforest traffic");
+
+    const street = new Population(4, land, dry);
+    street.line({ x: -40, z: 0 }, { x: 40, z: 0 }, "car", 180, 8, 2);
+    const lane = street.lanes[0],
+      driver = lane.actors[0];
+    driver.distance = -lane.x - 14;
+    for (let i = 0; i < 200; i++) street.update(i / 30, 0, 2, false);
+    check(Math.abs(lane.x + driver.distance + 4) < 0.5, "Car failed to yield");
+    for (let i = 200; i < 260; i++) street.update(i / 30, 0, 8, false);
+    check(lane.x + driver.distance > 5, "Car failed to resume");
+    street.update(9, 500, 500, false);
+    check(
+      street.cast.group.children.every((mesh) => !mesh.visible),
+      "Distant traffic not culled",
+    );
+    output.textContent = "PASS: traffic mix, night crowds, off-leash dogs, yielding, resuming and distance culling.";
+  } catch (error) {
+    output.textContent = `FAIL: ${error.stack}`;
+    throw error;
+  }
+</script>

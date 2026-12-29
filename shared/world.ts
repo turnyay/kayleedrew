@@ -3,6 +3,8 @@ import { animateWalk, type AvatarRig } from "../chapter-2/src/game/avatar";
 import { SKY_FRAG, SKY_VERT, noiseTile } from "../chapter-2/src/game/atmosphere";
 import { TEX } from "../chapter-2/src/game/textures";
 import type { Point } from "./routes";
+import { Population } from "./ambient/population";
+import { populate } from "./ambient/routes";
 export type Hotspot = {
   id: string;
   kind: "inspect" | "pickup" | "npc" | "puzzle" | "clock";
@@ -47,7 +49,10 @@ export function worldClass<
   Landscape extends Surface,
   Kind extends string,
 >(options: {
+  chapter: 2 | 3 | 4 | 5 | 6;
   geo: {
+    TRAILS: [Point, Point][];
+    TRAIL_NAMES: string[];
     LANDINGS: Record<ZoneId, Point & { yaw: number }>;
     inTown?(x: number, z: number): boolean;
     inRoom(x: number, z: number): boolean;
@@ -55,13 +60,18 @@ export function worldClass<
   };
   start: ZoneId;
   districts: readonly ZoneId[];
-  season: "winter" | "autumn";
+  season: "winter" | "autumn" | "summer";
   hazard: Kind;
   danger(x: number, z: number): boolean;
   build(land: Landscape): Stage<SaveState>;
   createAvatar(): AvatarRig;
   applyOutfit(rig: AvatarRig, outfit: Outfit): void;
   hasGear(state: SaveState): boolean;
+  ride?: {
+    speed: number;
+    animate(rig: AvatarRig, riding: boolean, clock: number): void;
+  };
+  liftView?(camera: THREE.PerspectiveCamera, x: number, y: number, z: number): void;
   sound(x: number, z: number): string;
   approach?(id: string): number;
   accessible?(room: ZoneId | undefined, h: Hotspot, x: number, z: number): boolean;
@@ -73,10 +83,12 @@ export function worldClass<
     applyOutfit,
     danger,
   } = options;
-  const autumn = options.season === "autumn";
+  const autumn = options.season !== "winter";
+  const summer = options.season === "summer";
   return class World {
     readonly renderer: THREE.WebGLRenderer;
     readonly scene = new THREE.Scene();
+    private readonly population: Population;
     readonly camera = new THREE.PerspectiveCamera(60, 1, 0.1, 7600);
     readonly player: THREE.Group;
     readonly partner: THREE.Group;
@@ -126,6 +138,12 @@ export function worldClass<
     private hasGear = false;
     private glidePitch = 0;
     private partnerPitch = 0;
+    private lift?: { from: number; to: number; elapsed: number };
+    get liftHeight() {
+      if (!this.lift) return undefined;
+      const { from, to, elapsed } = this.lift;
+      return THREE.MathUtils.lerp(from, to, THREE.MathUtils.smootherstep(elapsed, 0, 4));
+    }
     get gliding() {
       return this.glidePitch > 0;
     }
@@ -165,7 +183,14 @@ export function worldClass<
       this.renderer.outputColorSpace = THREE.SRGBColorSpace;
       this.renderer.setClearColor("#e7c49a");
       this.camp = options.build(land);
-      this.scene.add(land.group, this.camp.group);
+      this.population = new Population(
+        options.chapter,
+        land,
+        (x, z) => inRoom(x, z) || danger(x, z),
+        this.camp.hotspots,
+      );
+      populate(this.population, options.chapter, options.geo);
+      this.scene.add(land.group, this.camp.group, this.population.cast.group);
 
       this.ambient = new THREE.AmbientLight("#ffe2c2", 0.32);
       this.hemi = new THREE.HemisphereLight("#8ec4ea", "#6a8a48", 0.55);
@@ -315,7 +340,9 @@ export function worldClass<
       const distance = Math.hypot(pose.x - this.partner.position.x, pose.z - this.partner.position.z);
       this.partnerPitch =
         this.hasGear && distance > 0.04 && distance < 8 && !inRoom(pose.x, pose.z)
-          ? this.downhill(this.partner.position.x, this.partner.position.z, pose.x, pose.z)
+          ? options.ride
+            ? 1
+            : this.downhill(this.partner.position.x, this.partner.position.z, pose.x, pose.z)
           : 0;
       if (this.partner.position.distanceTo(this.aim) > 8) this.partner.position.copy(this.aim);
       else this.partner.position.lerp(this.aim, 0.4);
@@ -344,6 +371,7 @@ export function worldClass<
     }
 
     place(x: number, z: number, yaw: number, restoreView = false): void {
+      this.lift = undefined;
       if (restoreView) this.lookYaw = yaw - Math.PI;
       this.px = x;
       this.pz = z;
@@ -402,6 +430,10 @@ export function worldClass<
       this.lookPitch = this.streetView ? 0.055 : 0.22;
     }
 
+    get guidedRoute() {
+      return this.following && this.dest ? [this.dest, ...this.route] : undefined;
+    }
+
     key(down: boolean, code: string): void {
       if (down) this.keys.add(code);
       else this.keys.delete(code);
@@ -433,7 +465,12 @@ export function worldClass<
     }
 
     get location() {
-      return { x: this.px, z: this.pz, heading: -this.lookYaw, elevation: this.foot(this.px, this.pz) };
+      return {
+        x: this.px,
+        z: this.pz,
+        heading: -this.lookYaw,
+        elevation: this.liftHeight ?? this.foot(this.px, this.pz),
+      };
     }
 
     district(): ZoneId {
@@ -470,9 +507,16 @@ export function worldClass<
       this.player.position.set(this.px, gy, this.pz);
       this.player.rotation.y = this.face;
       this.uvLight.position.set(this.px, gy + 1.3, this.pz);
-      animateWalk(this.rig, this.gait, this.stridePhase, this.runBlend, this.clock, this.glidePitch);
-      if (this.partner.visible) animateWalk(this.partnerRig, 1, this.clock * 8 + 1, 0, this.clock, this.partnerPitch);
+      animateWalk(this.rig, this.gait, this.stridePhase, this.runBlend, this.clock, options.ride ? 0 : this.glidePitch);
+      options.ride?.animate(this.rig, this.gliding, this.clock);
+      if (this.partner.visible) {
+        animateWalk(this.partnerRig, 1, this.clock * 8 + 1, 0, this.clock, options.ride ? 0 : this.partnerPitch);
+        options.ride?.animate(this.partnerRig, this.partnerPitch > 0, this.clock);
+      }
       this.updateCamera();
+      const focus = this.attract ? this.camera.position : this.player.position;
+      this.population.update(this.clock, focus.x, focus.z, this.time === "night", this.camera.position);
+      if (this.population.cast.refreshShadows(this.clock)) this.sun.shadow.needsUpdate = true;
       this.updateShadows();
       this.updateMotes(total);
       if (this.time === "night") {
@@ -480,6 +524,7 @@ export function worldClass<
         this.starBright.rotation.y = this.clock * 0.004;
       }
       this.player.visible =
+        !this.lift &&
         (!this.streetView || this.attract) &&
         Math.hypot(this.camera.position.x - this.px, this.camera.position.z - this.pz) > 0.55;
       this.renderer.render(this.scene, this.camera);
@@ -489,6 +534,11 @@ export function worldClass<
 
     private integrate(dt: number, allowMove: boolean): { hazard: Hazard<Kind> | null; arrived?: string } {
       this.clock += dt;
+      if (this.lift) {
+        if (allowMove) this.lift.elapsed += dt;
+        if (this.lift.elapsed >= 4) this.lift = undefined;
+        return { hazard: null };
+      }
       const roomTarget = Number(this.indoor);
       if (this.roomBlend !== roomTarget) {
         this.roomBlend = THREE.MathUtils.damp(this.roomBlend, roomTarget, 8, dt);
@@ -584,6 +634,14 @@ export function worldClass<
             this.travel(dx, dz, THREE.MathUtils.lerp(walk, top, this.runBlend), dt, len);
             if (Math.hypot(this.px - startX, this.pz - startZ) < walk * dt * 0.015) this.halt();
           }
+        }
+      }
+      if (options.liftView && allowMove) {
+        const from = this.foot(startX, startZ);
+        const to = this.foot(this.px, this.pz);
+        if (Math.abs(to - from) > 100) {
+          this.lift = { from, to, elapsed: 0 };
+          this.glidePitch = 0;
         }
       }
       this.indoor = inRoom(this.px, this.pz);
@@ -768,6 +826,12 @@ export function worldClass<
     private travel(dx: number, dz: number, speed: number, dt: number, limit = Infinity) {
       const x = this.px,
         z = this.pz;
+      // Wheels work on level streets too, including map walks and Auto-test.
+      if (options.ride && this.hasGear && !this.indoor) {
+        this.takeSteps(dx, dz, Math.min(options.ride.speed * dt, limit));
+        this.glidePitch = Number(this.px !== x || this.pz !== z);
+        return;
+      }
       const probe = Math.min(0.65, limit) / Math.hypot(dx, dz);
       const slope = this.hasGear && !this.indoor ? this.downhill(x, z, x + dx * probe, z + dz * probe) : 0;
       const pace = slope ? 18 + 6 * THREE.MathUtils.smoothstep(slope, 0, 0.42) : speed;
@@ -805,7 +869,7 @@ export function worldClass<
     }
 
     private available(h: Hotspot, x = this.px, z = this.pz) {
-      if (!h.mesh.visible) return false;
+      if (this.lift || !h.mesh.visible) return false;
       const room = roomZone(h.x, h.z);
       if (room !== roomZone(x, z)) return false;
       return options.accessible?.(room, h, x, z) ?? true;
@@ -825,6 +889,9 @@ export function worldClass<
       if (this.attract) {
         const narrow = this.renderer.domElement.clientWidth <= 800;
         fov = options.title(this.camera, this.clock, narrow);
+      } else if (this.lift && options.liftView) {
+        options.liftView(this.camera, this.px, this.liftHeight!, this.pz);
+        fov = 72;
       } else if (eye) {
         fov = this.eyeFov * (1 - 0.17 * this.roomBlend);
         this.stride += ((this.moving ? Math.sin(this.strideClock * 9) * 0.019 : 0) - this.stride) * 0.32;
@@ -841,7 +908,8 @@ export function worldClass<
           aimY + Math.sin(this.lookPitch) * distance,
           this.pz + Math.cos(this.lookYaw) * distance * cos - Math.sin(this.lookYaw) * shoulder,
         );
-        cam.y = Math.max(cam.y, this.foot(cam.x, cam.z) + 0.85);
+        const behind = this.foot(cam.x, cam.z);
+        if (behind < gy + 4) cam.y = Math.max(cam.y, behind + 0.85);
         // A follow camera must stop at the first wall, from either side.
         for (let i = 1; i <= 64; i++) {
           const t = i / 64;
@@ -866,7 +934,11 @@ export function worldClass<
       }
       this.stars.position.copy(cam);
       this.starBright.position.copy(cam);
-      this.motes.position.set(this.attract ? -4 : this.px, this.attract && !autumn ? 2 : gy, this.attract ? 27 : this.pz);
+      this.motes.position.set(
+        this.attract ? -4 : this.px,
+        this.attract && !autumn ? 2 : gy,
+        this.attract ? 27 : this.pz,
+      );
     }
 
     private updateShadows(): void {
@@ -885,6 +957,10 @@ export function worldClass<
     }
 
     private updateMotes(dt: number): void {
+      if (summer && !this.motesCelebrate) {
+        this.motes.visible = false;
+        return;
+      }
       const blizzard = !autumn && this.time === "night";
       const attr = this.motes.geometry.getAttribute("position") as THREE.BufferAttribute;
       this.motes.geometry.setDrawRange(
@@ -908,15 +984,15 @@ export function worldClass<
       const day = time === "day";
       this.skyUniforms.uDay.value = day ? 1 : 0;
       this.scene.fog = new THREE.FogExp2(
-        day ? (autumn ? "#f6dcae" : "#c4d6d8") : "#24344e",
-        day ? 0.001 : this.attract ? 0.006 : 0.018,
+        day ? (summer ? "#c1dbe5" : autumn ? "#f6dcae" : "#c4d6d8") : "#24344e",
+        summer ? (day ? 0.00068 : 0.002) : day ? 0.001 : this.attract ? 0.006 : 0.018,
       );
       this.renderer.setClearColor(day ? "#6eadd8" : "#10182c");
       this.renderer.toneMappingExposure = day ? 1.12 : 1.04;
       this.ambient.color.set(day ? "#ffe6c8" : "#b7c6ea");
       this.ambient.intensity = day ? 0.5 : 0.48;
       this.hemi.color.set(day ? "#b7d4ef" : "#8aa0cc");
-      this.hemi.groundColor.set(day ? (autumn ? "#ebc281" : "#c8d9ee") : "#515979");
+      this.hemi.groundColor.set(day ? (summer ? "#d2c5ab" : autumn ? "#ebc281" : "#c8d9ee") : "#515979");
       this.hemi.intensity = day ? 1.23 : 0.52;
       this.sun.color.set(day ? "#ffe1ad" : "#a9cafe");
       this.sun.intensity = day ? 2.5 : 0.87;
@@ -956,7 +1032,7 @@ export function worldClass<
         while (node && !node.userData.hot) node = node.parent;
         if (node?.userData.hot) return { hot: node.userData.hot as Hotspot };
       }
-      const point = this.ray.intersectObject(this.land.floor, false)[0]?.point;
+      const point = this.ray.intersectObject(this.land.floor, this.land.floor.children.length > 0)[0]?.point;
       if (point) return { point };
       return null;
     }

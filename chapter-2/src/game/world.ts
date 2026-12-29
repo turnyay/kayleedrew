@@ -8,6 +8,7 @@ export type { CursorKind, Hotspot } from "../../../shared/world";
 import { buildLodge } from "./lodge";
 import { buildOutposts } from "./outposts";
 export class World extends worldClass<ZoneId, Outfit, SaveState, Landscape, "ice">({
+  chapter: 2,
   geo,
   createAvatar,
   applyOutfit,

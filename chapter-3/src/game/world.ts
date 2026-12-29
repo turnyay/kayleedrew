@@ -8,6 +8,7 @@ export type { CursorKind, Hotspot } from "../../../shared/world";
 import { buildCase } from "./caseScene";
 import { ZONES } from "../../shared/protocol";
 export class World extends worldClass<ZoneId, Outfit, SaveState, Landscape, "water">({
+  chapter: 3,
   geo,
   createAvatar,
   applyOutfit,

@@ -1,0 +1,54 @@
+@import "../../chapter-3/src/style.css";
+@import "../../chapter-3/src/game/puzzles.css";
+
+:root {
+  --pine: #153438;
+  --cover: 13 40 44;
+  --paper: #fff7e6;
+}
+:root[data-chapter="4"] {
+  --cover: 16 31 53;
+  --pine: #1f3950;
+}
+:root[data-chapter="5"] {
+  --cover: 11 46 37;
+  --pine: #143d2b;
+}
+:root[data-chapter="6"] {
+  --cover: 26 38 68;
+  --pine: #233962;
+}
+#identity,
+#top-actions,
+#bag,
+#zoom .icon,
+.mobile-toggle,
+#auto-objective:not(:empty) {
+  background: rgb(var(--cover) / 0.9);
+}
+.cover {
+  background: linear-gradient(90deg, rgb(var(--cover) / 0.98), rgb(var(--cover) / 0.79) 32%, transparent 75%);
+}
+.sheet article p,
+.card p {
+  white-space: pre-line;
+  line-height: 1.48;
+}
+.card-scene {
+  place-items: center;
+  background: radial-gradient(ellipse at top, #906a42, rgb(var(--cover)));
+}
+.card-scene .card {
+  max-height: 93dvh;
+}
+.lead {
+  margin: 10px 0;
+}
+#nearby {
+  bottom: max(170px, 23%);
+}
+@media (max-width: 800px) {
+  .cover {
+    background: linear-gradient(transparent 5%, rgb(var(--cover) / 0.78) 40%, rgb(var(--cover) / 0.98) 95%);
+  }
+}

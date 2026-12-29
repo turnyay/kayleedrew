@@ -1,0 +1,128 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 320">
+  <defs>
+    <linearGradient id="storm" x2=".18" y2="1">
+      <stop stop-color="#172f50"/><stop offset=".41" stop-color="#438088"/>
+      <stop offset=".69" stop-color="#9dc6a9"/><stop offset="1" stop-color="#346366"/>
+    </linearGradient>
+    <radialGradient id="flash">
+      <stop stop-color="#fffcdc"/><stop offset=".38" stop-color="#c8fff4" stop-opacity=".6"/>
+      <stop offset="1" stop-color="#88d5db" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="leaf" x2=".7" y2="1">
+      <stop stop-color="#8ab964"/><stop offset=".5" stop-color="#247764"/><stop offset="1" stop-color="#0c4046"/>
+    </linearGradient>
+    <linearGradient id="flower" x2=".8" y2="1">
+      <stop stop-color="#ffda58"/><stop offset=".34" stop-color="#ff6c36"/><stop offset="1" stop-color="#af2138"/>
+    </linearGradient>
+    <linearGradient id="fur" x2=".23" y2="1">
+      <stop stop-color="#efbd7c"/><stop offset=".35" stop-color="#ad7451"/>
+      <stop offset=".74" stop-color="#78453c"/><stop offset="1" stop-color="#392934"/>
+    </linearGradient>
+    <radialGradient id="face" cx=".4" cy=".35" r=".7">
+      <stop stop-color="#fff6c4"/><stop offset=".69" stop-color="#ffdb97"/><stop offset="1" stop-color="#c68151"/>
+    </radialGradient>
+    <linearGradient id="mask" x2=".3" y2="1">
+      <stop stop-color="#442837"/><stop offset=".68" stop-color="#673c34"/><stop offset="1" stop-color="#aa6643"/>
+    </linearGradient>
+    <pattern id="rain" width="92" height="76" patternUnits="userSpaceOnUse">
+      <path d="M9 2L4 15m42 5-7 18m31-33-3 9M24 38l-3 8m62-2-8 23m-21-7-5 13M16 62l-4 10" stroke="#dffff3" stroke-width="1.25" stroke-linecap="round"/>
+    </pattern>
+    <g id="frond">
+      <path fill="url(#leaf)" d="M0 0Q-4-34 34-68l-6 22 15-29 23-13-10 22 20-26 38-10-20 18 27-19 31-1Q115-86 90-55l-20 2 12 4-19 19-28 2 18 5L26-6z"/>
+      <path fill="#092f3e" opacity=".5" d="M0 0q42-76 152-104-37 18-62 49l-20 2 12 4-19 19-28 2 18 5L26-6z"/>
+      <path d="M0 0q42-76 144-102" stroke="#8cbe74" stroke-width="2" fill="none"/>
+    </g>
+    <g id="bloom">
+      <path stroke="#ac572c" stroke-width="4" d="M0 5l-4-71" fill="none"/>
+      <path fill="url(#flower)" d="M0 0q-26-4-35-30 16 10 31 9zm-4-22q1-21 24-30-1 18-24 30m-2-17q-18-6-20-30 17 8 20 30m1-16q-4-17 9-33 9 18-9 33"/>
+      <path d="M-2-6l-29-20m31-2 17-19m-24 2-16-19m19 4 8-22" stroke="#ffbb49" stroke-width="2" fill="none"/>
+    </g>
+    <g id="claws">
+      <path d="M-16 0q0-18 6-21 6 0 8 6 7-12 13 2 8-5 11 13l-15 5z" fill="#7e4b38"/>
+      <path d="M-14 1q0-18 5-18 6 2 2 24l-3 6-1-15zm11 3q-2-20 6-21 7 3 2 23l-4 9-1-16zm11 0q1-18 7-15 6 3 1 17l-4 6V0z" fill="#fbe5b5" stroke="#553b35" stroke-width="1.5"/>
+    </g>
+    <g id="eye">
+      <path fill="url(#mask)" d="M-18-6q7-16 26-12 17 5 20 27l-7-6q5 19 18 30l-10-1 11 10Q18 43 5 29L9 39Q-28 19-18-6"/>
+      <path fill="#301e29" d="M-11-8q15-14 26 2 4 14 11 20-7 0-13-4-16 13-28-2z"/>
+      <path fill="#c78650" d="M-15 8q5 8 19 6l-6 4q-12-1-13-10m2-22q12-11 26 0-14-5-26 0"/>
+      <circle r="13" fill="#231922"/>
+      <circle cy="1" r="11.5" fill="#9d5431"/>
+      <circle cy="-1" r="10.5" fill="#110f1b"/>
+      <path d="M-8 7q8 8 16 0" fill="none" stroke="#f7bc62" stroke-width="1.5"/>
+    </g>
+    <g id="drop">
+      <path fill="#93ddd7" d="M0 0q10 16 0 17Q-10 16 0 0"/>
+      <path d="M-2 9q-2 4 1 5" stroke="#fff" stroke-linecap="round" stroke-width="2" fill="none"/>
+    </g>
+  </defs>
+
+  <!-- Lightning over the cloud forest -->
+  <path fill="url(#storm)" d="M0 0h480v320H0z"/>
+  <path fill="#254c62" d="M0 100q43-48 94-31 25-40 72-35 50-33 89 2 48-29 97-2 63-26 128 27V0H0z"/>
+  <circle cx="374" cy="103" r="99" fill="url(#flash)"/>
+  <path fill="#f3fff4" d="M415 8l-54 64 19-4-42 60 26-10-29 57 48-70-24 9 43-57-25 7z"/>
+  <path fill="#dcfff5" d="M379 89l20 15-4 9 19 22-15-23 4-10-21-17z"/>
+  <path fill="#679892" d="M0 113l72 19 47 46 64-2 83-38 56 47 72-26 32-47 54-32v240H0z"/>
+  <path fill="#326c6a" d="M0 175q41 7 72 26 28-19 59 20 46-35 65 21 88-2 127-41 13-22 43-9 22-37 50-32 19-36 64-46v206H0z"/>
+  <g fill="none" stroke="#1d5053">
+    <path stroke-width="8" d="M83-8q-2 112-74 311M45-10q46 120 13 162M421 0q28 121 3 285"/>
+    <path stroke-width="3" d="M100 0q30 39 12 107t-4 149M438 0q-58 69-47 127t-9 126"/>
+  </g>
+  <path fill="url(#rain)" opacity=".48" d="M0 0h480v320H0z"/>
+  <use href="#frond" transform="translate(0 202) rotate(-14)"/>
+  <use href="#frond" transform="translate(493 232) scale(-.87 .9) rotate(-20)"/>
+  <use href="#frond" transform="translate(485 201) scale(-1 1) rotate(15)"/>
+
+  <!-- Mossy bough and hanging vines -->
+  <path fill="#322837" d="M-9 25Q55 46 156 54T308 71q91 21 178-26v35q-70 38-180 21L145 86Q68 78-9 68z"/>
+  <path fill="#76513d" d="M0 24q63 21 161 28l111 13 75 9 71-4 62-24v18l-80 24 31-13-76 13-151-17 56 1-93-12-45 8-71-13 61 16L0 51z"/>
+  <path fill="#558946" d="M0 19l47 10 22-2 15 11 50 8 20-4 6 11 38 1 9 8-30 3-41-10-12 5-30-8-15 8-17-9-19 1-21-14-22 1zm255 45l40-9 28 10 33 5 9-7 46 2 69-27v18l-61 20-35-1-31 12-28-12-37 1z"/>
+  <path fill="#abca62" d="M64 36l7-10 11 11 43 9-49-4zm207 24l26-8 21 10-24-3-11 6zm88 11l10-9 39 2 26-7-21 10z"/>
+  <path d="M64-6q60 47 28 111t21 106M405 73q-24 19-9 56t-6 62" stroke="#184947" stroke-width="5" fill="none"/>
+  <use href="#frond" transform="translate(-5 11) rotate(67) scale(.85)"/>
+  <use href="#frond" transform="translate(475 -6) scale(-1 1) rotate(70)"/>
+  <use href="#drop" transform="translate(121 83) scale(.7)"/>
+  <use href="#drop" transform="translate(352 105) scale(.85)"/>
+  <use href="#drop" transform="translate(369 101) scale(.45)"/>
+
+  <!-- Two long arms gripping the branch -->
+  <path fill="url(#fur)" stroke="#382b34" stroke-width="3" d="M269 150q25-15 25-66l-8-10 34 2q28 38 10 99l-3-10q-2 43-26 68l-3-10q-16 32-59 45l-38-32q-36-5-58-59l-1 10q-35-49-6-121l27-6q-9 56 54 82z"/>
+  <path fill="#643a35" d="M144 80q-10 29 7 68l-2-24 24 5 8 58-28-23-9-17 2 18q-19-26-2-85m167 13q16 36-6 88l3-22-23 46-19-43 37-58 2 15z"/>
+  <path fill="#ffda94" d="M315 79q18 16 14 63l-4-24-5 13 1-25-7 6zM133 81q-10 26-3 42l2-20 4 8 2-22z"/>
+  <path fill="#ca8552" d="M309 134l-6 31-4-14-10 41-7-10-21 40 30-19 16-33-2 18 15-52-10 17z"/>
+  <use href="#claws" transform="translate(146 64) rotate(6)"/>
+  <use href="#claws" transform="translate(304 81) rotate(10)"/>
+
+  <!-- The baby sloth -->
+  <g transform="translate(222 171) rotate(-9)">
+    <path fill="url(#fur)" stroke="#422e32" stroke-width="2" d="M-85-19q5-28 30-40l-11 1q21-17 44-15l-5-7 28 6 16-8-4 8q28-2 55 17l-15-2q32 15 39 52l-7-5q13 34-8 58l4-14-18 22-1-6Q21 87-21 75l7 6q-46-9-65-43l1 13q-18-20-13-53l6 10z"/>
+    <path fill="#f4c084" d="M-79-19q6-23 36-38l-12 1q18-14 47-11l-11-7 22 7 12-8-4 9 28 3-6-6q30 11 41 32l-21-12 7 11-25-11 4 7-27-14-10 9-15-7-21 10 8-9z"/>
+    <path fill="url(#face)" d="M0-31q-36-25-64 1-23 22-5 56 18 33 61 37 54 4 77-35 19-36-7-61-24-20-62 2"/>
+    <path fill="#ffeeb2" d="M-70-9q8-33 44-29l-12 3 24 2-10 5q14 3 20 21-11-15-27-16-28-5-39 14M13-31q28-14 53 5-20-8-39 0l9-5-24 6z"/>
+    <use href="#eye" transform="translate(-35 -1) scale(-1 1)"/>
+    <use href="#eye" transform="translate(35 -1)"/>
+    <g fill="#fffcdf">
+      <circle cx="-39" cy="-6" r="4.2"/><circle cx="31" cy="-6" r="4.2"/>
+      <circle cx="-30" cy="2" r="1.7"/><circle cx="40" cy="2" r="1.7"/>
+    </g>
+    <path fill="#e48d64" opacity=".7" d="M-44 26q9-2 16 4l-2 4q-14 0-14-8m88 0q-9-2-16 4l2 4q14 0 14-8"/>
+    <path fill="#fff2c1" d="M-28 27q4-17 20-17h16q21 0 21 19-1 15-28 20-28-5-29-22"/>
+    <path fill="#342230" d="M-15 13Q-18 3 0 3t15 10Q12 23 0 23t-15-10"/>
+    <path fill="#876455" d="M-10 10Q-9 5 3 6q8 2 0 3z"/>
+    <path fill="none" d="M-20 28q17 19 40 0" stroke="#563332" stroke-width="3.8" stroke-linecap="round"/>
+    <path fill="#fff1b8" d="M-56 39l6 11-12-6q16 19 40 21l-9-6 20 5-4-5 20 6 26-8-6 5q15-2 25-13-23 11-48 6-38 2-58-16"/>
+    <use href="#drop" transform="translate(-76 7) rotate(9) scale(.64)"/>
+    <use href="#drop" transform="translate(68 -38) rotate(9) scale(.51)"/>
+  </g>
+
+  <!-- Heliconias and wet leaves at the forest floor -->
+  <path fill="#0e3841" d="M0 197q25 33 67 34 45-36 82 4 73 63 161 17 30-30 61-24l60-32 49 14v110H0z"/>
+  <use href="#bloom" transform="translate(94 246) rotate(-14)"/>
+  <use href="#bloom" transform="translate(397 251) rotate(18) scale(.92)"/>
+  <use href="#frond" transform="translate(32 328) rotate(-4)"/>
+  <use href="#frond" transform="translate(460 340) scale(-1 1) rotate(-11)"/>
+  <use href="#frond" transform="translate(194 347) scale(-1.4 1.1) rotate(6)"/>
+  <use href="#frond" transform="translate(278 337) rotate(7) scale(1.5 1.15)"/>
+  <path fill="url(#rain)" d="M0 0h480v320H0z" opacity=".16"/>
+  <path d="M59 78l-10 30m160-90-9 24M114 132l-8 22m166-67-4 12m89 56-12 34m86-73-4 10M79 232l-9 25m139 8-9 22m100-63-5 14m77-1-10 28m95-36-8 20" stroke="#cafff4" stroke-width="2" stroke-linecap="round" opacity=".68"/>
+</svg>

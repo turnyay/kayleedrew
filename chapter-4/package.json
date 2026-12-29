@@ -1,0 +1,12 @@
+{
+  "name": "kaylee-drew-chapter-4",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "npm --prefix ../chapter-1 run dev",
+    "build": "npm --prefix ../chapter-1 run build",
+    "start": "npm --prefix ../chapter-1 start",
+    "test:room": "node --test ../shared/travel/tests/room.mjs"
+  }
+}

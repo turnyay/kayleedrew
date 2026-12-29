@@ -1,0 +1,121 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 320">
+  <defs>
+    <linearGradient id="sky" x2="0" y2="1">
+      <stop stop-color="#283b68"/><stop offset=".35" stop-color="#946e94"/>
+      <stop offset=".7" stop-color="#fa967b"/><stop offset="1" stop-color="#ffd596"/>
+    </linearGradient>
+    <radialGradient id="haze">
+      <stop stop-color="#fffab5"/><stop offset=".4" stop-color="#ffca71" stop-opacity=".76"/>
+      <stop offset="1" stop-color="#ff916d" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="park" x2=".2" y2="1">
+      <stop stop-color="#f8bd67"/><stop offset=".36" stop-color="#afa95a"/>
+      <stop offset=".73" stop-color="#42665b"/><stop offset="1" stop-color="#163843"/>
+    </linearGradient>
+    <linearGradient id="glass" x2=".6" y2="1">
+      <stop stop-color="#38416b"/><stop offset=".6" stop-color="#586285"/><stop offset="1" stop-color="#c07474"/>
+    </linearGradient>
+    <linearGradient id="coat" x2=".1" y2="1">
+      <stop stop-color="#fff1a9"/><stop offset=".28" stop-color="#efaa50"/>
+      <stop offset=".74" stop-color="#b7502a"/><stop offset="1" stop-color="#6d3031"/>
+    </linearGradient>
+    <pattern id="windows" width="24" height="28" patternUnits="userSpaceOnUse">
+      <path d="M0 0v28m8 0V0m8 0v28M0 1h24M0 8h24M0 15h24M0 22h24" stroke="#242e4c" stroke-width="1.6"/>
+      <path fill="#ffcd8e" d="M1 2h6v5H1zm16 7h6v5h-6zM9 23h6v4H9z"/>
+      <path fill="#ef9170" d="M9 9h6v5H9zM1 16h6v5H1z"/>
+    </pattern>
+    <g id="condo">
+      <path fill="#2a344f" d="M-6 6h9V-6h22V0h9v7h9v150H-6z"/>
+      <path fill="url(#glass)" d="M0 9h40v140H0z"/>
+      <path fill="url(#windows)" d="M0 9h40v140H0z"/>
+      <path fill="#242b47" opacity=".62" d="M-6 6h21v144H-6z"/>
+      <path fill="#ffc38f" d="M41 8h2v136h-2zM0 7h43v2H0z"/>
+      <path d="M-8 22h25m-25 13h25M-8 48h25m-25 13h25M-8 74h25m-25 13h25M-8 100h25m-25 13h25M-8 126h25" stroke="#657390" stroke-width="2"/>
+    </g>
+    <g id="maple">
+      <path fill="#30303e" d="M-6 0l4-43-18-25 18 16 3-34 3 39 19-15L5-39 7 0z"/>
+      <path fill="currentColor" d="M-32-54l-6-10 6-4-4-9 10-4 3-12 10-2 4-11 15-5 8 13 9-1 1 11 12 7-3 9 8 11-9 3-3 9-11-2-4 8-14-5-12 6-6-8-11 3z"/>
+      <path fill="#fdad51" d="M-24-90l12-5 4-11 14-5 8 13 9-1 1 11 12 7-3 9-9-9-8 3-4-12-8-1-3-10-13 12-3-3z"/>
+      <path fill="#442e41" opacity=".62" d="M-32-54l-6-10 6-4-4-9 10-4 6 6 6-3 3 13 13-7 3 13 14-7 10 17-11-2-4 8-14-5-12 6-6-8-11 3z"/>
+    </g>
+    <g id="lantern">
+      <path stroke="#242538" stroke-width="4" d="M0 0v-61"/>
+      <path fill="#242538" d="M-6 0l2-18h8L6 0zM-5-55l-5-22 10-9 10 9-5 22z"/>
+      <path fill="#fff0a1" d="M-7-75H7L3-60h-6z"/>
+      <circle cy="-68" r="26" fill="url(#haze)"/>
+    </g>
+    <pattern id="rail" width="13" height="24" patternUnits="userSpaceOnUse">
+      <path stroke="#272739" stroke-width="3" d="M4 0v24"/>
+    </pattern>
+  </defs>
+
+  <!-- The last of the daylight between the condos -->
+  <path fill="url(#sky)" d="M0 0h480v202H0z"/>
+  <circle cx="230" cy="148" r="131" fill="url(#haze)"/>
+  <circle cx="230" cy="148" r="35" fill="#fff4b8"/>
+  <path fill="#ffceac" opacity=".65" d="M0 46l80-8 22 7 55-4 29 7 49 5-142 1zm124 49l38-6 22 2 27-6 30 7-61 6zm170-32l50-5 12-7 50 2 74-16v21l-68 6zm-90 71l75-2 49-5-5 6-34 3zm-77 8l98 1-43 4z"/>
+  <path d="M171 75q7-3 13 4 3-8 12-10m-1 14q6-3 10 2 2-6 9-7m85 12q6-4 11 2 2-6 8-7" fill="none" stroke="#483c5c" stroke-width="2" stroke-linecap="round"/>
+  <path fill="#a36571" d="M102 193v-70h63v24h8v-19h6v-8h9v8h8v28h11v-17h15v28h9v-16h6v-5h10v34h38v-38h12v17h8v-38h17v19h28v-18h36v71z"/>
+  <path fill="#584960" d="M100 194v-41h52v-16h15v43h11v-25h11v11h20v-12h9v22h20v-8h17v26zm190 0v-38h23v-20h29v-28h19v86z"/>
+  <path fill="#fed598" d="M181 158h5v3h-5zm0 8h5v3h-5zm11 3h11v3h-11zm20-12h3v6h-3zm104-17h18v2h-18zm0 5h18v2h-18z"/>
+
+  <!-- CN Tower and the retractable stadium roof -->
+  <path fill="#39314f" d="M250 193q11-46 11-79l-12-8-3-10 12-4 2-11h3l1-25h2l2 25h3l1 11 12 4-3 10-12 8q0 40 11 79z"/>
+  <path fill="#fbc79c" d="M251 191q10-46 10-77h3l-4 77zM247 97l12-4 2-10h2v11l-8 3z"/>
+  <path d="M265 88V42" stroke="#44314e" stroke-width="2"/>
+  <path d="M265 66v13M246 99h38m-35 6h32" stroke="#ff635b" stroke-width="3"/>
+  <path d="M249 101h32m-29 6h26" stroke="#ffe693" stroke-width="1.5" stroke-dasharray="3 2"/>
+  <circle cx="265" cy="42" r="2" fill="#ff7863"/>
+  <path fill="#efac91" d="M272 186q36-60 100 0z"/>
+  <path d="M281 183q26-42 77-6m-66 4q24-35 69 0m-54 1q16-24 45-3" fill="none" stroke="#886078" stroke-width="3"/>
+  <path fill="#453a55" d="M265 180h103v15H265z"/>
+  <g opacity=".86">
+    <use href="#condo" transform="translate(128 92) scale(.73)"/>
+    <use href="#condo" transform="translate(363 102) scale(-.74 .8)"/>
+  </g>
+  <use href="#condo" transform="translate(80 58)"/>
+  <use href="#condo" transform="translate(400 39) scale(-1 1.16)"/>
+  <use href="#condo" transform="translate(454 77) scale(-1.2 1)"/>
+  <use href="#condo" transform="translate(9 21) scale(1.35)"/>
+
+  <!-- Fenced off-leash park and a paw-print sign -->
+  <path fill="#353849" d="M0 177l78-17 72 12 37 15 26-6 10 4 26-4 28 5 64-5 32-12 107-6v45H0z"/>
+  <path fill="url(#park)" d="M0 201h480v119H0z"/>
+  <path fill="#ffdc88" d="M137 202h238l-67 8 25 2-108 3 32-4-77-1 24-3zm126 22l42-7 69 1-19 4-61 2z"/>
+  <use href="#maple" color="#b75b3d" transform="translate(163 201) scale(.53)"/>
+  <use href="#maple" color="#bd5636" transform="translate(337 201) scale(.5)"/>
+  <use href="#maple" color="#d37338" transform="translate(374 206) scale(.88)"/>
+  <use href="#maple" color="#c45b3d" transform="translate(101 206) scale(.91)"/>
+  <path fill="url(#rail)" d="M0 185h480v19H0z"/>
+  <path d="M0 185h480M0 203h480" stroke="#2f2c40" stroke-width="3"/>
+  <use href="#lantern" transform="translate(308 204) scale(.75)"/>
+  <use href="#lantern" transform="translate(142 204) scale(.74)"/>
+  <use href="#maple" color="#8c4140" transform="translate(42 228) scale(1.57)"/>
+  <use href="#maple" color="#843847" transform="translate(451 235) scale(-1.73 1.7)"/>
+  <path stroke="#45303d" stroke-width="7" d="M119 238v-46"/>
+  <rect x="99" y="170" width="40" height="39" rx="6" fill="#233b47" stroke="#ffce79" stroke-width="2.5"/>
+  <g fill="#ffdd94">
+    <path d="M109 198q0-3 6-9 4-4 8 0 9 8 5 11-3 3-9 0-9 4-10-2"/>
+    <ellipse cx="108" cy="186" rx="2.8" ry="4"/><ellipse cx="115" cy="181" rx="3" ry="4"/>
+    <ellipse cx="123" cy="181" rx="3" ry="4"/><ellipse cx="130" cy="186" rx="2.8" ry="4"/>
+  </g>
+  <path fill="#f8bf75" d="M480 208q-128 8-177 43-40 27-189 69h139q99-45 94-61 20-35 133-41z"/>
+  <path fill="#8b6054" d="M480 223q-113 9-127 34-17 35-81 63h-69q104-31 128-58 32-34 149-39"/>
+
+  <!-- A game of fetch in the evening sun -->
+  <path fill="#46453e" opacity=".65" d="M155 249l44-6 65 5-51 3 24 5-79 1 19-5z"/>
+  <path fill="#642f36" d="M183 222l-9 18-14 5 1 4h18l18-22zm28 5l8 13 18 7 5-3-4-5-11-3-5-16z"/>
+  <path fill="url(#coat)" stroke="#813a2e" stroke-width="1.8" d="M180 216q-21-2-26-21-3-11 5-12 8 0 7 11 0 9 18 14 7-6 25-3l10-8 3-13 7-6 11 1 6 9 11 1-1 8-14 6-6 14 5 5 14 1q8 1 7 7l-4 2-20-1-12-7-8 8-18-3 4 7-11 10 2 5h-13l9-15-10-8z"/>
+  <path fill="#ffdd8b" d="M181 213q8-11 28-6l12-11-5 14-16 5 5-4zm49 0l3-11 9-5 13-3-13 9-5 14 4 6-10-4-2 6-4-9z"/>
+  <path fill="#87352c" d="M230 182q-9 1-18 10l-7-1q7 13 20 6z"/>
+  <path fill="#241e2d" d="M251 188h7l-2 6-5-1z"/>
+  <circle cx="240" cy="188" r="2.1" fill="#291d27"/>
+  <path fill="#19647a" d="M219 195q8 7 20 8l-3 6-8-1-10 12-2-21z"/>
+  <path stroke="#64d9c6" stroke-width="2" fill="none" d="M219 197q10 8 19 8"/>
+  <circle cx="284" cy="214" r="8" fill="#b62936"/>
+  <path fill="#ff8356" d="M277 215q-1-8 7-8 5 0 6 6-7-4-13 2"/>
+  <ellipse cx="286" cy="240" rx="10" ry="2" fill="#626347"/>
+  <path fill="#27474a" d="M0 226l50 12 31-3 27 14 47 3-20 11 65 9-40 11 20 37H0zm480-5l-44 15-15 12-46 10 12 10-52 18-15 34h160z"/>
+  <path fill="#102936" d="M0 231l19 13 15-5 27 22 33-2-9 8 47 18-12 2 40 33H0zm480 2l-41 34 1-17-26 33-34-4 8 10-31 8-18 23h141z"/>
+  <path fill="#ef9347" d="M80 220l13-3-6 8zm72 12l10-1-5 5zm-20 40l18 4-12 4zm188-34l9-4-2 6zm64 24l12-7-1 7zm-100 29l18-9-5 10-6 3z"/>
+</svg>

@@ -104,7 +104,8 @@ fi
 [[ -r /etc/os-release && -d /run/systemd/system ]] || fail "Production requires Ubuntu with systemd."
 . /etc/os-release
 [[ $ID == ubuntu ]] || fail "Use a plain Ubuntu Lightsail instance (recommended: 24.04 LTS)."
-for file in chapter-{1,2,3}/shared/protocol.ts chapter-{1,2,3}/index.html shared/world.ts chapter-1/package-lock.json deploy/kayleedrew.caddy; do
+for file in chapter-{1,2,3}/shared/protocol.ts chapter-{1..6}/index.html chapter-{4..6}/src/{story,region}.ts \
+  shared/world.ts shared/travel/{protocol,clothes}.ts chapter-1/package-lock.json deploy/kayleedrew.caddy; do
   [[ -f $file ]] || fail "Incomplete checkout: missing $file. Copy the full project to the server."
 done
 
@@ -139,7 +140,7 @@ fi
 node_major=$(node -p 'process.versions.node.split(".")[0]' 2>/dev/null || echo 0)
 [[ $node_major -ge 22 ]] || fail "Need Node.js 22 or newer."
 
-echo "Building all chapters..."
+echo "Building all six chapters..."
 (
   cd chapter-1
   npm ci --include=dev --no-audit --no-fund
@@ -259,7 +260,8 @@ fi
 as_root install -d -m 0755 "$base/releases"
 release=$(as_root mktemp -d "$base/releases/game.XXXXXXXX")
 as_root rsync -aR --safe-links --chown=root:root --chmod=Du=rwx,Dgo=rx,Fa+rX,Fgo-w \
-  chapter-1/{dist,node_modules,server} chapter-{1,2,3}/{package.json,shared} "$release/"
+  chapter-1/{dist,node_modules,server} chapter-{1,2,3}/{package.json,shared} \
+  chapter-{4..6}/{package.json,src/story.ts} shared/travel/{protocol,clothes}.ts "$release/"
 as_root chmod 0755 "$release"
 as_root install -m 0644 deploy/kayleedrew.service /etc/systemd/system/kayleedrew.service
 as_root systemctl daemon-reload

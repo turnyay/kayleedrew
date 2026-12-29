@@ -1,0 +1,165 @@
+<!doctype html>
+<meta charset="utf-8" />
+<link rel="icon" href="data:," />
+<title>Travel case regression</title>
+<pre>Building the landscape…</pre>
+<canvas id="view" width="480" height="300"></canvas>
+<div id="overlay"></div>
+<script type="module">
+  import { start } from "../game.ts";
+  import { CaseFile } from "../state.ts";
+  const output = document.querySelector("pre");
+  const n = Number(new URLSearchParams(location.search).get("chapter"));
+  const assets = import.meta.glob("../../../chapter-[456]/src/{region,story}.ts");
+  const check = (value, message) => {
+    if (!value) throw Error(message);
+  };
+  const click = (id) => {
+    const button = document.querySelector(`[data-testid="${id}"]`);
+    check(button && !button.disabled, `No active ${id}`);
+    button.click();
+  };
+  const original = window.requestAnimationFrame;
+  try {
+    const { region } = await assets[`../../../chapter-${n}/src/region.ts`]();
+    const { story } = await assets[`../../../chapter-${n}/src/story.ts`]();
+    window.requestAnimationFrame = () => 0;
+    CaseFile.prototype.persist = () => {};
+    CaseFile.prototype.load = () => null;
+    const game = start(n, region, story);
+    const { world, land, file } = game;
+    game.audio.muted = true;
+    world.renderer.render = () => {};
+    const frame = (ms = 160) => game.frame(game.last + ms);
+    const toggle = () => click("auto-test");
+    const results = [];
+    check(story.wardrobe.length === 12 && file.clothes.length === 12, "Wardrobe size");
+    check(new Set(file.finds.map((step) => step.id)).size === file.finds.length, "Duplicate lead");
+    const home = region.places.home;
+    const blocked = [];
+    for (const [a, b] of land.map.edges) {
+      const steps = Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) * 5);
+      for (let i = 0; i <= steps; i++) {
+        const x = a.x + ((b.x - a.x) * i) / steps,
+          z = a.z + ((b.z - a.z) * i) / steps;
+        if (!land.free(x, z) || region.water(x, z)) {
+          blocked.push(`${x.toFixed(1)},${z.toFixed(1)}`);
+          break;
+        }
+      }
+    }
+    if (blocked.length) console.error("Blocked roads:", blocked.join("; "));
+    for (const [zone, p] of Object.entries(region.places)) {
+      check(land.free(p.x, p.z) && !region.water(p.x, p.z), `Blocked landing: ${zone}`);
+      check(zone === "home" || land.geo.route(home, zone).length, `Unreachable landing: ${zone}`);
+    }
+    for (const mode of ["junior", "senior"]) {
+      game.begin(file.fresh("Kaylee", mode));
+      click("puzzle-close");
+      frame();
+      check(document.querySelector('[data-testid="minimap"]'), "No minimap");
+      click("map-toggle");
+      check(document.querySelectorAll("[data-place]").length === Object.keys(region.places).length, "Missing pins");
+      const destination = Object.keys(region.places)[1];
+      document.querySelector(`[data-place="${destination}"]`).click();
+      click("walk-route");
+      for (let i = 0; world.following && i < 2000; i++) frame();
+      check(game.state.visited.includes(destination), `Could not walk to ${destination}`);
+      click("map-toggle");
+      click("travel-home");
+      frame();
+      check(!game.state.items.includes("field-kit"), "Fresh case inherited items");
+      const final = story.steps.at(-1);
+      game.interact(final.id);
+      check(!game.state.flags.includes(final.id), "End was not gated");
+      click("puzzle-close");
+      let walkingPause = false,
+        puzzlePause = false,
+        usedUv = false,
+        maxHeight = 0,
+        distance = 0,
+        ride = 0,
+        lift = false;
+      let last = world.pose();
+      toggle();
+      for (let i = 0; i < 60000 && game.auto; i++) {
+        frame(mode === "junior" ? 160 : 50);
+        const pose = world.pose();
+        const d = Math.hypot(pose.x - last.x, pose.z - last.z);
+        check(d <= 3.5, "Playback teleported");
+        distance += d;
+        if (world.gliding) ride += d;
+        maxHeight = Math.max(maxHeight, world.location.elevation);
+        lift ||= world.liftHeight > 100 && world.liftHeight < 300;
+        usedUv ||= game.state.uvOn;
+        last = pose;
+        if (!walkingPause && world.following && distance > 15) {
+          toggle();
+          frame();
+          frame();
+          check(!game.auto && world.pose().x === pose.x && world.pose().z === pose.z, "Failed pause");
+          toggle();
+          walkingPause = true;
+        }
+        if (!puzzlePause && game.puzzle && game.auto.inputs.length > 1) {
+          const count = game.auto.inputs.length;
+          toggle();
+          frame();
+          frame();
+          toggle();
+          check(game.puzzle && game.auto.inputs.length === count, "Failed puzzle resume");
+          puzzlePause = true;
+        }
+      }
+      check(
+        game.phase === "ending" && !game.auto && !file.next(game.state),
+        `${mode}: ${game.phase}, ${JSON.stringify(last)}. ${document.querySelector("#toast").textContent}. Next: ${file.next(game.state)?.id}`,
+      );
+      check(walkingPause && puzzlePause && usedUv && game.state.puzzles.length === 5, "Missing gameplay coverage");
+      check(n === 5 ? ride === 0 : ride > 100, "Incorrect ride behaviour");
+      check(n !== 4 || (lift && maxHeight >= 340), "Never took the lift up CN Tower");
+      check(
+        document.querySelector('[data-testid="ending-card"]').textContent.includes(story.ending),
+        "Ending not visible",
+      );
+      click("return-home");
+      click("map-toggle");
+      click("travel-home");
+      frame();
+      click("map-toggle");
+      document.querySelector(`[data-place="${destination}"]`).click();
+      click("walk-route");
+      let mapRide = false;
+      for (let i = 0; world.following && i < 2000; i++) {
+        frame();
+        mapRide ||= world.gliding;
+      }
+      check(mapRide === (n !== 5), "Wrong transport on map walk");
+      click("tab-wear");
+      for (const { id } of file.clothes) {
+        const route = world.approach(id);
+        check(route, `Unreachable wardrobe: ${id}`);
+        world.follow(route.path);
+        for (let i = 0; world.following && i < 5000; i++) frame();
+        check(world.withinReach(route.target), `Blocked walk to ${id} at ${JSON.stringify(world.pose())}`);
+        game.interact(route.target.id);
+        const equip = () => document.querySelector(`[data-item="${id}"]`).click();
+        const before = JSON.stringify(game.state.outfit);
+        equip();
+        check(JSON.stringify(game.state.outfit) !== before, `Cannot wear ${id}`);
+        equip();
+        check(JSON.stringify(game.state.outfit) === before, `Cannot remove ${id}`);
+      }
+      results.push(
+        `${mode}: ${game.state.puzzles.length} puzzles, ${Math.round(distance)} m, ${Math.round(ride)} m riding`,
+      );
+    }
+    check(!blocked.length, `Blocked roads: ${blocked.slice(0, 10).join("; ")}`);
+    output.textContent = `PASS: ${file.edition.title} · ${results.join("; ")}`;
+  } catch (error) {
+    output.textContent = `FAIL: ${error.stack}`;
+    throw error;
+  } finally {
+    window.requestAnimationFrame = original;
+  }
+</script>

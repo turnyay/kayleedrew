@@ -1,0 +1,146 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 320">
+  <defs>
+    <linearGradient id="sky" x2="0" y2="1">
+      <stop stop-color="#344b77"/><stop offset=".46" stop-color="#b78ca0"/>
+      <stop offset=".78" stop-color="#ffc287"/><stop offset="1" stop-color="#ffea9c"/>
+    </linearGradient>
+    <linearGradient id="canal" x2=".15" y2="1">
+      <stop stop-color="#8eb4b4"/><stop offset=".4" stop-color="#326f83"/><stop offset="1" stop-color="#182f49"/>
+    </linearGradient>
+    <linearGradient id="glass" x2="0" y2="1">
+      <stop stop-color="#fff3ad"/><stop offset="1" stop-color="#f98a43"/>
+    </linearGradient>
+    <radialGradient id="light">
+      <stop stop-color="#fff4a5"/><stop offset=".4" stop-color="#ffbf6f" stop-opacity=".68"/>
+      <stop offset="1" stop-color="#ffb573" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="wood" x2=".1" y2="1">
+      <stop stop-color="#fff89b"/><stop offset=".34" stop-color="#ffce44"/>
+      <stop offset=".67" stop-color="#ee9222"/><stop offset="1" stop-color="#ad4e1f"/>
+    </linearGradient>
+    <linearGradient id="inside" x2=".1" y2="1">
+      <stop stop-color="#a04d24"/><stop offset="1" stop-color="#4d2230"/>
+    </linearGradient>
+    <pattern id="brick" width="16" height="10" patternUnits="userSpaceOnUse">
+      <path d="M0 1h16M0 6h16M4 1v5m8 0v5" stroke="#ffc6a1" opacity=".23" fill="none"/>
+    </pattern>
+    <g id="window">
+      <path fill="currentColor" stroke="#352739" stroke-width="2" d="M0 0h12v22H0z"/>
+      <path fill="none" stroke="#693842" stroke-width="1.5" d="M6 0v22M0 7h12"/>
+      <path stroke="#f4c699" stroke-width="2" d="M-2 0h16M-2 23h16"/>
+    </g>
+    <g id="story">
+      <use href="#window" x="6" color="#ffd282"/>
+      <use href="#window" x="25" color="#41506a"/>
+      <use href="#window" x="44" color="#ffc578"/>
+    </g>
+    <g id="facade">
+      <path fill="currentColor" d="M0 0h62v104H0z"/>
+      <path fill="url(#brick)" d="M0 0h62v104H0z"/>
+      <path fill="#392938" d="M0 0h4v104H0zm58 0h4v104h-4zM24 104V80q6-12 14 0v24z"/>
+      <use href="#story" y="6"/>
+      <use href="#story" y="40"/>
+      <use href="#window" x="25" y="40" color="#ffde90"/>
+      <use href="#window" x="6" y="75" color="#3b455e"/>
+      <use href="#window" x="44" y="75" color="#fcac62"/>
+      <path stroke="#f9cf9c" stroke-width="2" d="M-2 0h66M0 34h62M0 69h62"/>
+      <circle cx="51" cy="84" r="22" fill="url(#light)" opacity=".46"/>
+    </g>
+    <g id="step">
+      <use href="#facade"/>
+      <path fill="currentColor" d="M0 0v-8h9v-11h8v-11h9v-11h10v11h9v11h8v11h9v8z"/>
+      <path fill="none" stroke="#ffdab0" stroke-width="3" d="M0 1v-9h9v-11h8v-11h9v-11h10v11h9v11h8v11h9v9"/>
+      <use href="#window" transform="translate(26 -23) scale(.8)" color="#ffb956"/>
+    </g>
+    <g id="bell">
+      <use href="#facade"/>
+      <path fill="currentColor" d="M0 0q17-8 14-27h6q11-20 22 0h6Q45-8 62 0z"/>
+      <path fill="none" stroke="#ffdeb1" stroke-width="3" d="M0 0q17-8 14-27h6q11-20 22 0h6Q45-8 62 0M11-26h40"/>
+      <use href="#window" transform="translate(26 -22) scale(.8)" color="#ffe19e"/>
+    </g>
+    <g id="bike" stroke="#242738" stroke-width="2.3" fill="none" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="0" cy="0" r="11"/><circle cx="34" cy="0" r="11"/>
+      <path d="M0 0l10-17 6 17H0zm16 0 13-16-17 5m22 11-8-23h6m-22 6-2-5m-5 0h10"/>
+    </g>
+    <g id="lamp">
+      <path d="M0 0v-49" stroke="#29263a" stroke-width="4"/>
+      <path fill="#29263a" d="M-5 0l3-13h4L5 0zM-5-46l-4-20 9-8 9 8-4 20z"/>
+      <path fill="url(#glass)" d="M-6-64H6L3-50h-6z"/>
+      <circle cy="-57" r="24" fill="url(#light)"/>
+    </g>
+    <g id="tulip">
+      <path fill="#26574e" d="M-1 0h3v42H0zM1 32q12-26 22-26L4 39zm0 6q-16-10-18-28 12 6 18 28"/>
+      <path fill="currentColor" d="M0 4Q-13 4-10-19l6 6 4-10 5 10 6-6Q13 4 0 4"/>
+      <path fill="#ffbf6b" d="M-10-19l8 8L0 3q-11-4-10-22" opacity=".7"/>
+      <path fill="#8b2440" d="M11-19L3-10 0 3q11-4 11-22" opacity=".6"/>
+    </g>
+    <g id="shoe">
+      <!-- The high vamp, scooped heel and carved wooden sole -->
+      <path fill="#7e3420" stroke="#512539" stroke-width="2.5" d="M3-6q11 6 37-8 15-7 30-6 6-20 18-21 18 0 30 12l28-3q8 0 11 22l-2 36-40 1-5-7-22 2-8 6H30Q6 24 3-6z"/>
+      <path fill="url(#wood)" d="M1-10Q19-1 43-18q8-6 25-6 8-19 22-19 18 0 33 12l21-4q10-1 11 20l1 31-42 2-10-5-23 1-6 5H27Q5 17 1-10z"/>
+      <path fill="url(#inside)" d="M80-34q11-14 33 3l15 2 19-3q-3 14-27 16-20-1-40-18"/>
+      <path fill="#ffe87b" d="M6-6q16 5 38-11 9-6 24-6l6-8 2 5-6 9-20 2Q23 4 6-6m75-26q32 24 65 4-24 29-65-4"/>
+      <path d="M9 6q13 14 67 7 17-6 44 0l34-3M28 23h48m42-1h35" stroke="#ffb031" stroke-width="2" fill="none"/>
+      <path d="M46-19q18 3 25 28m-14-31q18 5 22 28m-17-30q20 6 23 28" stroke="#b82d29" stroke-width="3" fill="none"/>
+      <path d="M51-20q17 4 24 27" fill="none" stroke="#204c62" stroke-width="3"/>
+      <path fill="#b2252b" d="M111-4q-8-3-8-13l5 4 2-5 3 6 6-3q-1 9-8 11"/>
+      <path fill="#24524a" d="M112-5l1 9h-3v-9zM109 4q-11 0-16-11 12 2 16 11m5 0q6-10 18-10-9 10-18 10"/>
+      <path fill="#245171" d="M138-12l4-5 4 5-4 5zm-3 9 4-3 3 5-4 3zM28 3l9-5-2 6z"/>
+      <path d="M4-8q14 5 29-3m44-19 8-9m11 4q8 4 19 5" stroke="#fffac4" stroke-width="2.5" stroke-linecap="round" fill="none"/>
+    </g>
+  </defs>
+
+  <!-- Evening light behind the canal houses -->
+  <path fill="url(#sky)" d="M0 0h480v177H0z"/>
+  <circle cx="206" cy="128" r="104" fill="url(#light)"/>
+  <circle cx="206" cy="128" r="26" fill="#fff3b6"/>
+  <path fill="#ffd5ae" opacity=".58" d="M0 50l85-17 47 9 62-7 100 14-155-3-29 5zm168 33l41-8 34 1 18-7 85 8-130 6zm-51 30l60-8 46 5zm201-90l74-11 88 8v7z"/>
+  <path d="M175 65q8-4 14 4 4-8 12-10m8 4q6-3 10 2 3-6 9-7" stroke="#584363" stroke-width="2" fill="none"/>
+  <path fill="#ac706f" d="M93 168l32-43 20 12 9-15 11 10v9h15v-15l7-9 7 9v10h20v-10l11-11 14 16h27v37z"/>
+  <use href="#bell" color="#914f46" transform="translate(141 123) scale(.42)"/>
+  <use href="#step" color="#61384b" transform="translate(107 110) scale(.56)"/>
+  <use href="#bell" color="#8c473f" transform="translate(62 92) scale(.77)"/>
+  <use href="#step" color="#563147" transform="translate(-13 61) scale(1.2)"/>
+  <use href="#step" color="#a45545" transform="translate(226 120) scale(.46)"/>
+  <use href="#bell" color="#39405a" transform="translate(255 105) scale(.64)"/>
+  <use href="#step" color="#9c493c" transform="translate(298 86) scale(.86)"/>
+  <use href="#bell" color="#563347" transform="translate(353 63) scale(1.12)"/>
+  <use href="#step" color="#863737" transform="translate(425 45) scale(1.35)"/>
+  <path fill="url(#canal)" d="M0 164h480v156H0z"/>
+  <path fill="#ffcb7d" d="M172 166h51l-13 6 24 4-50 4-4-5 21-5-35-1zm-11 17h58l-31 4 17 2-35 1zm-27 12l58-2-13 5-19 1zm-22 13l60-4-12 6-43 2zm-16 15l57-4-28 6zm-32 20l55-7-23 7z"/>
+  <path fill="#2d425b" d="M0 162h163L12 220l56-7-68 22zm253 3l227 27v40l-163-49z"/>
+  <path fill="#fcb572" d="M30 184l21-4 23 3-39 3zm48-8 18-3h23l-13 3zm4 15 38-5-14 5zm-47 10 44-5-7 5z"/>
+  <path d="M52 220l38-5m-9 13 22-4m-71 15 29-4m54-20 37-3M61 204l32-4m19 1 18-2" stroke="#a7d1c8" stroke-width="2.5" stroke-linecap="round"/>
+
+  <!-- Humpback bridge and a parked bicycle -->
+  <path d="M7 154q144-36 302-5m-286 1v14m18-19v15m19-18v15m17-17v16m18-18v16m19-17v15m18-17v16m19-16v15m18-15v15m17-15v15m18-14v15m17-14v15m18-14v16m19-13v16m18-12v15" stroke="#312a40" stroke-width="2.6" fill="none"/>
+  <use href="#bike" transform="translate(133 136) rotate(-3)"/>
+  <path fill="#362e40" d="M0 161q155-41 317-4v26l-67-3q-11-39-108-20-22 6-30 19L0 203z"/>
+  <path fill="#914e43" d="M0 159q155-41 317-4v21l-64-2q-33-49-143 2L0 195z"/>
+  <path fill="url(#brick)" d="M0 159q155-41 317-4v21l-64-2q-33-49-143 2L0 195z"/>
+  <path d="M0 159q155-41 317-4M110 176q25-25 81-24 48-1 62 22" stroke="#ffcb89" stroke-width="3" fill="none"/>
+  <path d="M0 163q155-41 317-4" stroke="#ffd675" stroke-width="3" stroke-dasharray="3 9" fill="none"/>
+  <use href="#lamp" transform="translate(81 151) scale(.83)"/>
+  <use href="#lamp" transform="translate(235 144) scale(.69)"/>
+  <use href="#lamp" transform="translate(392 200) scale(1.27)"/>
+
+  <!-- A pair of painted klompen on the quay -->
+  <path fill="#593747" d="M0 282l480-106v144H0z"/>
+  <path fill="#a36656" d="M0 275l480-104v59L0 300z"/>
+  <path d="M0 275l480-104M0 300l480-70" stroke="#e89d6b" stroke-width="4"/>
+  <path d="M0 287l480-92M0 312l480-68M78 320l402-46M86 258l67 22m9 7 103 26m13-69 83 29m-34-69 75 36" stroke="#392c3c" stroke-width="3"/>
+  <path fill="#422536" opacity=".8" d="M126 243q57-33 219-38l62 13-54 36-122 17-65-10z"/>
+  <use href="#shoe" transform="translate(142 213) rotate(-8) scale(.94)"/>
+  <use href="#shoe" transform="translate(204 233) rotate(-5) scale(1.04)"/>
+  <g fill="#133842">
+    <path d="M0 157q33 23 41 72-2-21 30-55l-7 48q29-25 54-28l-19 44 49 28-66 54H0z"/>
+    <path d="M480 144l-44 59-13-35q-18 26-14 60l-27-26 10 53-78 65h166z"/>
+  </g>
+  <use href="#tulip" color="#ef4746" transform="translate(40 206) rotate(-17) scale(1.35)"/>
+  <use href="#tulip" color="#f4882e" transform="translate(70 226) rotate(12) scale(1.1)"/>
+  <use href="#tulip" color="#f64243" transform="translate(100 252) rotate(25) scale(1.4)"/>
+  <use href="#tulip" color="#f55358" transform="translate(416 225) rotate(-19) scale(1.26)"/>
+  <use href="#tulip" color="#ff862b" transform="translate(458 210) rotate(14) scale(1.4)"/>
+  <use href="#tulip" color="#e83242" transform="translate(393 266) rotate(-18) scale(1.6)"/>
+  <path fill="#0b2736" d="M0 216q36 20 52 59l-3-39q35 15 41 52 33-27 71-22l-47 33q44-12 84 21H0zm480 7q-24 14-29 40l-6-32-20 50-13-30q-5 55-67 49l27 20h108z"/>
+</svg>

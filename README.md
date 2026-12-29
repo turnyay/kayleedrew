@@ -11,6 +11,9 @@ You play as Kaylee Drew, a curious detective with a notebook, a phone full of fr
 | 1 | **The Secret of the Lion's Bluff** | Lion's Head, Ontario — Isthmus Bay, the Bruce Trail, and the Niagara Escarpment (`44.985°N, 81.253°W`) | Playable |
 | 2 | **The Mystery of Frostpine Lodge** | A snowed-in lodge in a fictional mountain valley | Playable |
 | 3 | **The Case of Missing Remi** | Bramblewick, a lakeside harbour town below the high orchards | Playable |
+| 4 | **The Skyline Switch** | CityPlace, King West and the Toronto waterfront | Playable |
+| 5 | **The Sloth in the Storm** | Bahía Cacao, a fictional Costa Rican rainforest town | Playable |
+| 6 | **The Wooden Shoe Cipher** | Amsterdam’s canal ring, Jordaan and museum quarter | Playable |
 
 Chapter 1 takes place in one continuous Lion's Head landscape. Walk from Main Street along Moore Street and McCurdy Drive, then climb the Bruce Trail to the lookout without a scene change. The mystery includes a day-and-night cycle, close-up puzzles, a wearable wardrobe, phone-a-friend hints, Second Chance, and optional two-player co-op.
 
@@ -26,7 +29,7 @@ From the repository root with Bash, Node.js (24 LTS recommended) and npm:
 ./deploy.sh local
 ```
 
-Then open [the chapter selector](http://localhost:5173). The single server hosts [Chapter 1](http://localhost:5173/chapter-1/), [Chapter 2](http://localhost:5173/chapter-2/) and [Chapter 3](http://localhost:5173/chapter-3/). Saves and co-op rooms are separate. Chapters 2 and 3 offer to unpack seasonal versions of eligible clothes from the previous chapter.
+Then open [the chapter selector](http://localhost:5173). The single server hosts all six chapters at `/chapter-1/` through `/chapter-6/`. Saves and co-op rooms are separate. Chapters 2 and 3 offer to unpack seasonal versions of eligible clothes from the previous chapter.
 
 Local mode installs locked dependencies with `npm ci` in `chapter-1` and starts `npm run dev` in the foreground. Stop with Ctrl+C. By default it also listens on the LAN for co-op: one detective creates a 4-letter room and the other joins it. For this computer only, use `BIND_HOST=127.0.0.1 ./deploy.sh local`. Set `PORT` to change the port.
 
@@ -50,7 +53,7 @@ LIGHTSAIL_HOST=your.static.ip LIGHTSAIL_KEY=~/Downloads/LightsailDefaultKey-your
 
 If a terminal asks for `ubuntu@...'s password`, it is missing the key. Connect with `ssh -i /path/to/key.pem ubuntu@your.static.ip`. If `sudo` asks for a password, you are not the default `ubuntu` user; reconnect with the Lightsail **Connect using SSH** button.
 
-The script uses passwordless `sudo` for system changes. It builds all three chapters and starts the game under systemd on `127.0.0.1:5173`.
+The script uses passwordless `sudo` for system changes. It builds all six chapters and starts the game under systemd on `127.0.0.1:5173`.
 
 If this machine already runs Caddy for `advance.finance`, deploy leaves Caddy in place, keeps the existing Node install, and adds a `kayleedrew.com` site that proxies to the game, including co-op WebSockets. Caddy requests the Let's Encrypt certificate. Do not install Nginx on that shared server.
 
@@ -100,6 +103,14 @@ The fictional cottage replaces a mapped house on the inland side of Bruin Street
 - Close the opening poster and choose **Auto-test** beside **Map** (under **Kit** on small screens) to watch the investigation. This advances your current save and co-op room. Pause with `Esc` or **Pause test**.
 - After the reunion, choose **Take Remi home** to keep exploring together.
 
+### How to play Chapters 4–6
+
+- [Toronto](http://localhost:5173/chapter-4/): Pick up your field kit and rollerblades in the Fort York Boulevard condo. Take the stairs to the three bedrooms, then cross to the dog park. Follow the missing film through King West and take the CN Tower’s south lift to the LookOut.
+- [Costa Rica](http://localhost:5173/chapter-5/): Help the rescue team reunite Chispa with his mother. Explore on foot, use the UV lamp and listen for clues. **Show region** on the map reveals trails beyond the village.
+- [Amsterdam](http://localhost:5173/chapter-6/): Start at the wooden shoe workshop. Collect the bicycle and investigate the street organ’s history, from Centraal and Dam Square to the flower market and Museumplein.
+
+Each map is a stylized 4.4 × 4.4 km game setting, not a street-by-street survey. Rollerblades and the bicycle activate automatically outdoors, including on **Map → Walk** routes and in **Auto-test**. Each case has five puzzles and twelve wardrobe finds. Select evidence near a lead or choose it when prompted. On Junior, open **Book → Walk to next lead** for directions. Auto-test advances your save; press `Esc` to pause it.
+
 ## Project layout
 
 ```
@@ -110,7 +121,9 @@ chapter-1/server/         Shared web and co-op server
 chapter-1/public/geo/     Static Lion's Head layout (no API keys)
 chapter-2/src/game/       Frostpine terrain, lodge, characters and case
 chapter-3/src/game/       Bramblewick, Remi, festival characters and case
-shared/                   Chapters 2 and 3: movement, atlas and pathfinding
+chapter-{4,5,6}/src/      Regional scenery, maps, clues and stories
+shared/                   Shared movement, atlas, controls and pathfinding
+shared/travel/            Chapters 4–6: case runner, puzzles, outfits, rides and co-op
 chapter-*/shared/         Per-chapter co-op protocols
 ```
 
@@ -126,4 +139,6 @@ For Frostpine, open the [walking check](http://localhost:5173/chapter-2/tests/wa
 
 The [accelerated auto-test check](http://localhost:5173/chapter-2/tests/auto.html) runs both difficulties without writing saves or rendering intermediate frames. It checks ski speed and visibility, guided movement, pausing on the trail and mid-puzzle, and completion of all objectives.
 
-For Bramblewick, open the [walking and wardrobe check](http://localhost:5173/chapter-3/tests/walk.html) and [no-save playthrough](http://localhost:5173/chapter-3/tests/auto.html). From `chapter-1`, run `node --test tests/room.mjs ../chapter-2/tests/room.mjs ../chapter-3/tests/room.mjs` to exercise all three co-op protocols.
+For Bramblewick, open the [walking and wardrobe check](http://localhost:5173/chapter-3/tests/walk.html) and [no-save playthrough](http://localhost:5173/chapter-3/tests/auto.html).
+
+For accelerated no-save checks in both modes, open [Toronto](http://localhost:5173/shared/travel/tests/auto.html?chapter=4), [Costa Rica](http://localhost:5173/shared/travel/tests/auto.html?chapter=5) or [Amsterdam](http://localhost:5173/shared/travel/tests/auto.html?chapter=6) on the development server. From the repository root, `node --test chapter-{1,2,3}/tests/room.mjs shared/travel/tests/room.mjs` checks all six co-op protocols. Set `PORT` to match the server if using a non-default port.

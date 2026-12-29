@@ -6,6 +6,11 @@ import { WebSocketServer, type WebSocket } from "ws";
 import * as bluff from "../shared/protocol.js";
 import * as lodge from "../../chapter-2/shared/protocol.js";
 import * as bramble from "../../chapter-3/shared/protocol.js";
+import { roomProtocol, type ClientMsg as TravelMsg, type Progress } from "../../shared/travel/protocol.js";
+import type { Outfit } from "../../shared/travel/clothes.js";
+import { story as toronto } from "../../chapter-4/src/story.js";
+import { story as costaRica } from "../../chapter-5/src/story.js";
+import { story as amsterdam } from "../../chapter-6/src/story.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(__dirname, "..");
@@ -14,13 +19,20 @@ const port = Number(process.env.PORT) || 5173;
 const bindHost = process.env.BIND_HOST || "0.0.0.0";
 
 // The relay is shared, but each chapter validates its own outfits, clues and zones.
+const travelRooms = new Map([
+  ["/chapter-4/room", roomProtocol(4, toronto)],
+  ["/chapter-5/room", roomProtocol(5, costaRica)],
+  ["/chapter-6/room", roomProtocol(6, amsterdam)],
+]);
+
 function chapterFor(path: string) {
   if (path === "/room") return { parseClient: bluff.parseClient, startingZone: "cottage" } as const;
   if (path === "/chapter-2/room") return { parseClient: lodge.parseClient, startingZone: "hall" } as const;
   if (path === "/chapter-3/room") return { parseClient: bramble.parseClient, startingZone: "home" } as const;
+  return travelRooms.get(path);
 }
 
-type ClientMsg = bluff.ClientMsg | lodge.ClientMsg | bramble.ClientMsg;
+type ClientMsg = bluff.ClientMsg | lodge.ClientMsg | bramble.ClientMsg | TravelMsg;
 type ServerMsg =
   | Exclude<bluff.ServerMsg | lodge.ServerMsg | bramble.ServerMsg, { t: "progress" | "peer" | "ping" }>
   | ({ t: "ping"; from: string } & Pick<Player, "zone" | "x" | "z">)
@@ -31,8 +43,8 @@ type Player = {
   id: string;
   name: string;
   ws: WebSocket;
-  outfit: bluff.Outfit | lodge.Outfit | bramble.Outfit;
-  zone: bluff.ZoneId | lodge.ZoneId | bramble.ZoneId;
+  outfit: bluff.Outfit | lodge.Outfit | bramble.Outfit | Outfit;
+  zone: string;
   x: number;
   z: number;
   yaw: number;
@@ -40,14 +52,10 @@ type Player = {
   lastPing: number;
 };
 
-type Room = {
+type Room = Progress & {
   code: string;
   path: string;
   mode: bluff.Difficulty | lodge.Difficulty;
-  time: bluff.TimeOfDay | lodge.TimeOfDay;
-  items: (bluff.ItemId | lodge.ItemId | bramble.ItemId)[];
-  flags: (bluff.FlagKey | lodge.FlagKey | bramble.FlagKey)[];
-  puzzles: (bluff.PuzzleId | lodge.PuzzleId | bramble.PuzzleId)[];
   players: Player[];
 };
 
@@ -139,7 +147,13 @@ function handle(room: Room, player: Player, message: ClientMsg): void {
 
 const app = express();
 const server = createServer(app);
-const wss = new WebSocketServer({ server });
+const wss = new WebSocketServer({ noServer: true });
+server.on("upgrade", (req, socket, head) => {
+  // Vite uses the same dev port for its client. Only the chapter routes
+  // belong to the room relay.
+  if (!isProd && req.headers["sec-websocket-protocol"] === "vite-hmr") return;
+  wss.handleUpgrade(req, socket, head, (ws) => wss.emit("connection", ws, req));
+});
 
 app.get("/health", (_req, res) => {
   res.type("text/plain").send("ok");
@@ -227,7 +241,7 @@ app.get(["/", "/index.html"], (req, _res, next) => {
   req.url = "/chapter-1/chapters.html";
   next();
 });
-app.get(/^\/chapter-[123]$/, (req, res) => res.redirect(`${req.path}/`));
+app.get(/^\/chapter-[1-6]$/, (req, res) => res.redirect(`${req.path}/`));
 
 if (isProd) {
   app.use(express.static(path.join(root, "dist")));
@@ -235,7 +249,7 @@ if (isProd) {
   const { createServer: createViteServer } = await import("vite");
   const vite = await createViteServer({
     configFile: path.join(root, "vite.config.ts"),
-    server: { middlewareMode: true, hmr: false },
+    server: { middlewareMode: true, hmr: { server } },
   });
   app.get("/tests/walk.html", (_req, res) => res.redirect("/chapter-1/tests/walk.html"));
   app.use(vite.middlewares);

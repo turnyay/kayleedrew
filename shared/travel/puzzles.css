@@ -1,0 +1,364 @@
+/* The travel stylesheet loads chapter three’s casebook, focus and safe-area rules. */
+.tv-chapter-4 { --tv-ink: #223954; --tv-deep: #101c36; --tv-accent: #a6372c; }
+.tv-chapter-5 { --tv-ink: #1c5347; --tv-deep: #11342c; --tv-accent: #854021; }
+.tv-chapter-6 { --tv-ink: #25496d; --tv-deep: #122e48; --tv-accent: #883a27; }
+.tv-panel .bw-place { color: var(--tv-accent); }
+.tv-panel h2 { color: var(--tv-ink); }
+.tv-hint { display: block; color: var(--tv-ink); margin-top: 6px; font-size: .94em; font-style: italic; }
+.tv-body { grid-template-columns: minmax(0, 1fr); }
+.tv-body svg { display: block; width: 100%; pointer-events: none; }
+.tv-body button { -webkit-tap-highlight-color: transparent; }
+.tv-body .ghost { font-size: 14px; padding: 4px 12px; background: #fffbf0; }
+.tv-key {
+  padding: 4px;
+  border: 1px solid #906332;
+  border-radius: 9px;
+  background: linear-gradient(#fffdf3, #f2dfb8);
+  color: var(--tv-ink);
+  box-shadow: inset 0 0 0 2px #fff9e17a, 0 2px #76512d;
+  font: 700 16px/1.25 system-ui;
+}
+.tv-key[aria-pressed="true"] {
+  color: var(--tv-ink);
+  background: #ffdf89;
+  box-shadow: inset 0 0 0 2px var(--tv-accent);
+}
+.tv-strip {
+  display: flex;
+  align-items: center;
+  width: min(100%, 380px);
+  gap: 4px;
+}
+.tv-strip span {
+  flex: 1;
+  padding: 4px 0;
+  font: bold 21px/1.4 Georgia, serif;
+  color: var(--tv-ink);
+  background: #fff8da;
+  border-bottom: 2px solid #b3875d;
+}
+.tv-grid, .tv-mud {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+.tv-stage, .tv-gates, .tv-street {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 5px;
+}
+
+/* Toronto: the dispatch map, glass facade, stage velvet and brass instruments. */
+.tv-route {
+  width: min(100%, 355px);
+  display: grid;
+  grid-template-columns: 14% 72% 14%;
+  align-items: center;
+  color: var(--tv-accent);
+  font-size: 28px;
+}
+.tv-rails {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  border: 4px ridge #b48958;
+  background: #f0dcb2;
+}
+.tv-rail {
+  padding: 0;
+  border: none;
+  color: #f6d18b;
+  background: linear-gradient(135deg, #fff0ca, #e5bc7d);
+  box-shadow: inset 0 0 0 1px #77533166;
+}
+.tv-rail svg { transform: rotate(var(--turn)); }
+.tv-rail.tv-linked { color: #74d7ad; background: #dce6c2; }
+.tv-condo {
+  width: min(100%, 316px);
+  display: grid;
+  grid-template-columns: 38px repeat(4, 1fr);
+  align-items: center;
+  gap: 6px;
+  padding: 8px 10px 12px 5px;
+  font: bold 17px/1.5 system-ui;
+  border-radius: 8px 8px 0 0;
+  background: linear-gradient(var(--tv-ink), var(--tv-deep));
+  color: #fff8d9;
+  box-shadow: 0 5px #737987;
+}
+.tv-condo > b { white-space: pre; }
+.tv-match { color: #a2f2ce; text-decoration: underline; }
+.tv-window {
+  height: clamp(44px, 7vh, 55px);
+  border: 3px solid #846951;
+  border-bottom: 5px outset #b1936c;
+  background:
+    linear-gradient(90deg, transparent 46%, #42322b 47% 53%, transparent 54%),
+    linear-gradient(transparent 33%, #42322b 34% 40%, transparent 41%),
+    linear-gradient(135deg, #15203b, #4b647f);
+}
+.tv-window[aria-pressed="true"] {
+  background-color: #ffcb56;
+  background-image:
+    linear-gradient(90deg, transparent 46%, #8c5434 47% 53%, transparent 54%),
+    linear-gradient(transparent 33%, #8c5434 34% 40%, transparent 41%),
+    radial-gradient(#ffffd3, #ffbb40);
+  box-shadow: 0 0 10px #fca936a3;
+}
+.tv-stage {
+  width: 100%;
+  padding: 17px 8px 12px;
+  border-block: 5px ridge #c69d55;
+  background: repeating-linear-gradient(90deg, #58131e, #962135 13px, #511423 26px);
+}
+.tv-cue {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  padding: 8px 1px;
+  color: #ffe7b6;
+  background: #290c18da;
+  border: 1px solid #dbab6b;
+  border-radius: 5px;
+  font: bold clamp(12px, 3vw, 16px)/1.2 Georgia, serif;
+}
+.tv-cue svg { width: 75%; max-width: 54px; }
+.tv-cue b, .tv-pair b {
+  width: 25px;
+  border: 1px dashed;
+  border-radius: 50%;
+  font: bold 17px/23px Georgia, serif;
+}
+.tv-cue[aria-pressed="true"] { background: #ffedb7; color: #721529; }
+.tv-lift {
+  display: grid;
+  grid-template-columns: 28% 1fr;
+  align-items: center;
+  width: min(100%, 310px);
+  gap: 10px;
+  padding: 12px;
+  background: linear-gradient(115deg, var(--tv-deep), var(--tv-ink));
+  border: 5px ridge #b78a45;
+  border-radius: 14px;
+}
+.tv-lift rect { fill: #473c30; }
+.tv-lift .tv-on { fill: #ffffbd; }
+.tv-floors { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; justify-items: center; }
+.tv-floor {
+  padding: 0;
+  width: min(100%, 50px);
+  aspect-ratio: 1;
+  background: radial-gradient(at 35% 18%, #fbf4e5, #95877b);
+  border: 3px double #60422b;
+  box-shadow: 0 2px 2px #0009;
+  border-radius: 50%;
+  font: bold 18px system-ui;
+}
+.tv-floor[aria-pressed="true"] { background: #ffdf68; box-shadow: 0 0 9px #ffcf54; border-color: #fff6bb; }
+.tv-rose, .tv-canopy {
+  position: relative;
+  width: min(100%, 260px);
+  aspect-ratio: 1;
+  background: var(--tv-ink);
+  border: 5px ridge #c7964a;
+  border-radius: 50%;
+}
+.tv-rose {
+  background: radial-gradient(circle, #ffefca 35%, transparent 36% 43%, var(--tv-deep) 44%),
+    repeating-conic-gradient(#c0a172 0 1deg, transparent 1deg 15deg), var(--tv-ink);
+}
+.tv-rose svg { width: 42%; margin: 29% auto; }
+.tv-panel .tv-body :is(.tv-rose, .tv-canopy) button {
+  position: absolute;
+  width: 46px;
+  height: 46px;
+  margin: -23px;
+  border-radius: 50%;
+  padding: 0;
+}
+.tv-rose button:last-child { background: #ffce74; }
+
+/* Costa Rica: mud casts, rope map, field receiver and mill pools. */
+.tv-mud { width: min(100%, 356px); gap: 9px; }
+.tv-print {
+  position: relative;
+  padding: 10px 6px;
+  border: 2px solid #9c6940;
+  color: #57321f;
+  background: radial-gradient(#ffe8c1, #d39b63);
+  border-radius: 47% 52% 41% 49%;
+  box-shadow: inset 0 2px 5px #8045247d, 0 2px #fff9e6;
+}
+.tv-print svg { filter: drop-shadow(0 1px #fff1bc); }
+.tv-print b {
+  position: absolute;
+  bottom: 0;
+  right: 0;
+  width: 24px;
+  background: #fff2ca;
+  border-radius: 50%;
+  line-height: 24px;
+}
+.tv-print[aria-pressed="true"] { box-shadow: 0 0 0 3px var(--tv-ink); }
+.tv-print[aria-pressed="true"] b { background: var(--tv-ink); color: white; }
+.tv-canopy {
+  background: radial-gradient(ellipse at 12% 10%, #547d42 12%, transparent 13%),
+    radial-gradient(ellipse at 75% 100%, #496835 19%, transparent 20%),
+    repeating-radial-gradient(ellipse at 46% 44%, #ffffff09 1px 2px, transparent 3px 13px),
+    linear-gradient(25deg, var(--tv-deep), var(--tv-ink));
+  border-radius: 12px;
+}
+.tv-knot {
+  border: 4px double #906431;
+  background: #fff0c5;
+  box-shadow: 0 3px 5px #0006;
+  font-weight: bold;
+}
+.tv-knot[aria-pressed="true"] { background: #ffd369; }
+.tv-knot.tv-last { color: white; background: #963723; border-color: #fff0ad; }
+.tv-radio, .tv-works {
+  width: min(100%, 390px);
+  display: grid;
+  gap: 14px;
+  padding: 13px 10px;
+  border: 4px ridge #937144;
+  border-radius: 11px;
+  background: linear-gradient(125deg, var(--tv-ink), var(--tv-deep));
+}
+.tv-radio { container-type: inline-size; }
+.tv-tape {
+  padding: 3px;
+  white-space: nowrap;
+  background: #102b20;
+  color: #bdffaa;
+  border: 3px inset #6e7651;
+  font: bold clamp(14px, 6.5cqw, 24px)/1.7 monospace;
+  text-shadow: 0 0 7px #73ff51aa;
+}
+.tv-radio .tv-key span { display: block; font: bold 21px/1.2 monospace; }
+.tv-gates .tv-key { padding: 6px 0; font-size: clamp(12px, 3vw, 15px); }
+.tv-gates :is(b, span) { display: block; font-size: 21px; }
+.tv-pool, .tv-chamber {
+  --surface: #177d97;
+  background: linear-gradient(to top, var(--surface) var(--water), #213840 var(--water));
+  color: white;
+  text-shadow: 0 1px 3px #102026;
+  border: 2px inset #a4815a;
+  font: 600 clamp(13px, 3.3vw, 16px)/1.4 system-ui;
+}
+.tv-pool { display: grid; align-content: space-between; height: 90px; padding-block: 5px; }
+.tv-pool b { font-size: 19px; }
+.tv-spill { --surface: #963c2c; }
+.tv-pairs {
+  width: min(100%, 410px);
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px 10px;
+  color: var(--tv-ink);
+}
+.tv-pair {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 25px;
+  gap: 3px;
+  align-items: center;
+}
+.tv-pair:nth-child(even) { grid-template-columns: 25px minmax(0, 1fr); }
+.tv-pair:nth-child(even) b { grid-area: 1 / 1; }
+
+/* Amsterdam: canal cross sections, tulip beds, Delft silhouettes and pin drum. */
+.tv-canal {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  width: min(100%, 394px);
+  background: #81684b;
+  padding: 4px;
+  gap: 3px;
+  border-radius: 7px;
+}
+.tv-chamber {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  height: 180px;
+  align-items: center;
+  padding: 6px 0;
+}
+button.tv-chamber { border: 2px outset #efc782; }
+.tv-chamber b { font-size: 19px; }
+.tv-chamber svg { position: absolute; bottom: var(--water); width: 82%; max-width: 62px; }
+.tv-garden {
+  display: grid;
+  width: min(100%, 330px);
+  gap: 6px;
+}
+.tv-bed {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr)) 28px;
+  align-items: center;
+  padding: 3px;
+  background: linear-gradient(#fff9d8 65%, #b0cb87 65% 85%, #946338 85%);
+  border: 1px solid #946338;
+  border-radius: 8px;
+  box-shadow: 0 2px #723e1b;
+  font-size: 22px;
+}
+.tv-bed:first-child { background: #e4dbc4; border-style: dashed; box-shadow: none; }
+.tv-bed svg { width: 80%; margin: auto; }
+.tv-mirror, .tv-street { width: min(100%, 365px); }
+.tv-mirror {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  background: repeating-linear-gradient(#dff2ef55 0 1px, transparent 1px 6px), linear-gradient(#a7cfc9, #6495ab);
+  border-top: 4px solid #6e4930;
+}
+.tv-mirror svg { transform: scaleY(-1); opacity: .85; }
+.tv-boatway { color: var(--tv-ink); margin-block: -6px; }
+.tv-cylinder {
+  display: grid;
+  width: min(100%, 366px);
+  grid-template-columns: 22px repeat(6, minmax(0, 1fr));
+  padding-block: 3px;
+  border: 4px ridge #997443;
+  border-radius: 9px;
+  background: linear-gradient(#b3813c, #ffe8a7 32%, #daa250 65%, #865226);
+}
+.tv-cylinder b { align-self: center; color: #332014; text-shadow: 0 1px 3px #ffdb82; }
+.tv-pin {
+  padding: 0;
+  border: 0;
+  border-left: 1px solid #61340955;
+  background: transparent;
+  display: grid;
+  place-items: center;
+}
+.tv-pin:nth-child(7n + 5) { border-left: 3px double #623e20; }
+.tv-pin::before {
+  content: "";
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  box-shadow: inset 0 3px #2d170f99, 0 1px 1px #ffe79e;
+  background: #6b452b;
+}
+.tv-pin[aria-pressed="true"]::before {
+  width: 25px;
+  height: 25px;
+  background: radial-gradient(at 35% 20%, white, #769fbb 24%, #193d61 58%, #173146);
+  box-shadow: 0 3px 4px #4d2c11;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .tv-rose svg, .tv-rail svg { transition: transform .18s ease-out; }
+  .tv-window, .tv-key, .tv-knot { transition: box-shadow .15s; }
+}
+@media (max-width: 380px) {
+  .bw-shade .tv-panel { padding-inline: 8px; }
+  .tv-panel .bw-lead { font-size: 15px; }
+  .tv-condo { padding-inline: 4px; gap: 4px; }
+  .tv-stage { padding-inline: 2px; gap: 2px; }
+  .tv-cue { font-size: 11px; }
+  .tv-gates { gap: 3px; }
+  .tv-works, .tv-radio { padding-inline: 5px; }
+  .tv-pairs { column-gap: 5px; }
+  .tv-pair { padding-inline: 2px; }
+  .tv-lift { padding-inline: 6px; }
+}

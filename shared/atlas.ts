@@ -19,7 +19,15 @@ export function createAtlas<ZoneId extends string, SaveState>(config: {
   subtitle: string;
   legend: string;
   origin: string;
-  town?: { centre: Point; width: number; height: number; streetSegments: number; contains(x: number, z: number): boolean };
+  elevationLabel?: string;
+  town?: {
+    centre: Point;
+    width: number;
+    height: number;
+    streetSegments: number;
+    contains(x: number, z: number): boolean;
+  };
+  streets?: boolean;
   hazard(x: number, z: number): boolean;
   warning: string;
   danger?: Point;
@@ -61,7 +69,8 @@ export function createAtlas<ZoneId extends string, SaveState>(config: {
   // One set of engravings for the chart symbols and the place index.
   const symbols = {
     ...config.symbols,
-    locate: "M12 2V6M12 18V22M2 12H6M18 12H22M20 12A8 8 0 1 1 4 12A8 8 0 1 1 20 12M14 12A2 2 0 1 0 10 12A2 2 0 1 0 14 12",
+    locate:
+      "M12 2V6M12 18V22M2 12H6M18 12H22M20 12A8 8 0 1 1 4 12A8 8 0 1 1 20 12M14 12A2 2 0 1 0 10 12A2 2 0 1 0 14 12",
     fit: "M3 9V3H9M15 3H21V9M21 15V21H15M9 21H3V15",
     lock: "M6 10H18V21H6ZM8 10V7A4 4 0 0 1 16 7V10M12 14V17",
     close: "M5 5 19 19M5 19 19 5",
@@ -103,20 +112,21 @@ export function createAtlas<ZoneId extends string, SaveState>(config: {
     return pen;
   }
 
-  // Sample the playable surface once. The four corners of each square metre
-  // give its elevation and slope for the hillshade and five-metre contours.
+  // Keep a bounded relief raster on large maps; roads, buildings and markers
+  // remain vector layers at every zoom.
   function relief() {
     const image = document.createElement("canvas");
-    image.width = east - west;
-    image.height = south - north;
+    const cell = Math.ceil((east - west) / 1280);
+    image.width = Math.ceil((east - west) / cell);
+    image.height = Math.ceil((south - north) / cell);
     const ctx = image.getContext("2d")!;
     const pixels = ctx.createImageData(image.width, image.height);
     const stride = image.width + 1;
     const heights = new Float32Array(stride * (image.height + 1));
     let peak = 1;
-    for (let z = north, i = 0; z <= south; z++) {
-      for (let x = west; x <= east; x++) {
-        const h = ground(x, z);
+    for (let z = 0, i = 0; z <= image.height; z++) {
+      for (let x = 0; x <= image.width; x++) {
+        const h = ground(west + x * cell, north + z * cell);
         heights[i++] = h;
         peak = Math.max(peak, h);
       }
@@ -129,8 +139,8 @@ export function createAtlas<ZoneId extends string, SaveState>(config: {
           c = heights[k + stride],
           d = heights[k + stride + 1];
         const h = (a + b + c + d) / 4;
-        const dx = (b + d - a - c) / 2,
-          dz = (c + d - a - b) / 2;
+        const dx = (b + d - a - c) / (2 * cell),
+          dz = (c + d - a - b) / (2 * cell);
         const slope = Math.sqrt(dx * dx + dz * dz);
         const light = (dx + dz) / (0.4 + slope);
         const level = Math.round(h / 5);
@@ -154,7 +164,7 @@ export function createAtlas<ZoneId extends string, SaveState>(config: {
     private buildings = config.buildings();
     constructor() {
       for (const [i, { a, b }] of trails.entries()) {
-        const path = i < (config.town?.streetSegments ?? 0) ? this.streets : this.tracks;
+        const path = config.streets || i < (config.town?.streetSegments ?? 0) ? this.streets : this.tracks;
         path.moveTo(a.x, a.z);
         path.lineTo(b.x, b.z);
       }
@@ -170,11 +180,11 @@ export function createAtlas<ZoneId extends string, SaveState>(config: {
       ctx.rect(west, north, east - west, south - north);
       ctx.clip();
       this.image ??= relief();
-      ctx.drawImage(this.image, west, north);
+      ctx.drawImage(this.image, west, north, east - west, south - north);
       ctx.lineJoin = ctx.lineCap = "round";
       ctx.beginPath();
       config.water(ctx, v.scale);
-      if (config.town) {
+      if (config.town || config.streets) {
         ctx.strokeStyle = "#776859";
         ctx.lineWidth = 8;
         ctx.stroke(this.streets);
@@ -399,6 +409,7 @@ export function createAtlas<ZoneId extends string, SaveState>(config: {
       visible: boolean,
       geo: GeoCollection | null,
       open: () => void,
+      guidedRoute?: Point[],
     ) {
       const changed =
         this.target !== this.lastTarget ||
@@ -416,7 +427,12 @@ export function createAtlas<ZoneId extends string, SaveState>(config: {
         this.street = locationAt(this);
       }
       if (visible && this.target && distance(this, this.target) < 3) this.routeTo();
-      else if (this.target && distance(this, this.lastRoutePoint) > 6) this.routeTo(this.target);
+      // Follow the same turns as the walker instead of recomputing a path
+      // through several square kilometres of streets every six metres.
+      else if (this.target && guidedRoute) {
+        this.route = guidedRoute;
+        this.lastRoutePoint = { x, z };
+      } else if (this.target && distance(this, this.lastRoutePoint) > 6) this.routeTo(this.target);
       this.lastTarget = this.target;
       if (this.chart && !this.chart.root.isConnected) {
         this.chart.observer.disconnect();
@@ -458,7 +474,14 @@ export function createAtlas<ZoneId extends string, SaveState>(config: {
     private minScale = 0;
     private atlas: Atlas;
 
-    constructor(atlas: Atlas, modal: HTMLElement, state: SaveState, here: ZoneId, onTravel: Travel, onClose: () => void) {
+    constructor(
+      atlas: Atlas,
+      modal: HTMLElement,
+      state: SaveState,
+      here: ZoneId,
+      onTravel: Travel,
+      onClose: () => void,
+    ) {
       this.atlas = atlas;
       this.root.className = "atlas-sheet";
       this.root.innerHTML = `
@@ -522,7 +545,8 @@ export function createAtlas<ZoneId extends string, SaveState>(config: {
       fit.onclick = () => this.fit(false);
       if (config.town) {
         this.townView =
-          config.town.contains(atlas.x, atlas.z) && (!atlas.target || config.town.contains(atlas.target.x, atlas.target.z));
+          config.town.contains(atlas.x, atlas.z) &&
+          (!atlas.target || config.town.contains(atlas.target.x, atlas.target.z));
         this.root.querySelector<HTMLButtonElement>(".atlas-area")!.onclick = () => this.fit(!this.townView);
       }
       this.root.onkeydown = (event) => {
@@ -569,7 +593,7 @@ export function createAtlas<ZoneId extends string, SaveState>(config: {
       const clear = this.root.querySelector<HTMLButtonElement>(".atlas-guide button")!;
       const follow = this.root.querySelector<HTMLButtonElement>('[data-testid="walk-route"]')!;
       follow.hidden = !a.route.length;
-      const label = `${Math.round(a.elevation)} m above lake`;
+      const label = `${Math.round(a.elevation)} m ${config.elevationLabel ?? "above lake"}`;
       const position = `${Math.round(Math.abs(a.x))} m ${a.x < 0 ? "W" : "E"}  ·  ${Math.round(Math.abs(a.z))} m ${a.z > 0 ? "S" : "N"}`;
       if (height.textContent !== label) height.textContent = label;
       if (coords.textContent !== position) coords.textContent = position;

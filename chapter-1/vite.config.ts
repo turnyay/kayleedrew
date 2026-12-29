@@ -2,7 +2,7 @@ import { fileURLToPath } from "node:url";
 import { defineConfig } from "vite";
 
 const here = (file: string) => fileURLToPath(new URL(file, import.meta.url));
-const pages = [here("chapters.html"), here("index.html"), here("../chapter-2/index.html"), here("../chapter-3/index.html")];
+const pages = [here("chapters.html"), ...[1, 2, 3, 4, 5, 6].map((n) => here(`../chapter-${n}/index.html`))];
 
 export default defineConfig({
   root: here("../"),

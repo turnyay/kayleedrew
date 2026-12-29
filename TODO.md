@@ -1,6 +1,6 @@
 # Kaylee Drew — Chapter Plan
 
-Living checklist for the series. Chapters 1, 2 and 3 are playable.
+Living checklist for the series. Chapters 1–6 are playable.
 
 Mark finished work with `[x]`. Leave anything still ahead as `[ ]`.
 
@@ -127,3 +127,10 @@ A snowed-in lodge mystery that reuses Kaylee's notebook, phone, wardrobe, and co
 - [x] Bramblewick: ten harbour town stops, four mountain destinations, marked trails, downhill skates and autumn wardrobe
 - [x] Five puzzles, witness interviews, evidence-based accusation and Remi’s rescue
 - [x] Junior and Senior Auto-test playthroughs and a post-case companion
+
+## Chapters 4–6
+
+- [x] The Skyline Switch: two-level condo, CityPlace dog park, King West, CN Tower lift and outdoor rollerblades
+- [x] The Sloth in the Storm: rescue centre, forest crossings, river controls and a baby sloth reunion on foot
+- [x] The Wooden Shoe Cipher: workshop, canal bridges, museum quarter, street organ and bicycle
+- [x] Separate saves and co-op rooms, shared controls and minimap, chapter wardrobes, five puzzles per case and Auto-test

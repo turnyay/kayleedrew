@@ -2,6 +2,9 @@ import * as T from "three";
 import { createWalker } from "./avatar";
 import { cabinWorld } from "./cottageLayout";
 import { roadCar } from "./streets";
+import { metres } from "./geo";
+import type { Landscape } from "./landscape";
+import { Population } from "../../../shared/ambient/population";
 
 type Point = { x: number; z: number };
 const point = (x: number, z: number) => new T.Vector2(x, z);
@@ -59,9 +62,18 @@ type Actor = {
 export class StreetLife {
   readonly group = new T.Group();
   private readonly actors: Actor[] = [];
+  private readonly visitors: Population;
   private lastTime = 0;
 
-  constructor(ground: Ground) {
+  constructor(land: Landscape) {
+    const ground: Ground = (x, z) => land.ground(x, z);
+    const visitors = new Population(
+      1,
+      { foot: ground, free: (x, z) => !land.insideBuilding(x, z) },
+      (x, z) => ground(x, z) < 0.16,
+    );
+    this.visitors = visitors;
+    this.group.add(visitors.cast.group);
     const random = Math.random;
     const actors = this.actors;
     const material = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide });
@@ -94,6 +106,25 @@ export class StreetLife {
     const shore = [...bruin, point(-91.49, -134.65), point(-141.01, -100.6), point(-180.01, -66.55),
       point(-265.65, 41.95), point(-278, 59)];
     drive(roundTrip(shore, 1.19, 4.2), 6, 5.8, 66);
+
+    visitors.line(cabinWorld(-102, 17.5), cabinWorld(23, 17.5), "bike", 108, 4.2, 2.22);
+    visitors.line(cabinWorld(25, 17.5), cabinWorld(101, 9.13), "bike", 118, 4.4, 2.22);
+    for (let i = 1; i < main.length; i++) {
+      const a = main[i - 1], b = main[i];
+      visitors.line({ x: a.x, z: a.y }, { x: b.x, z: b.y }, "bike", 105, 5.1, 3.27);
+    }
+    visitors.chat(65, -71, 3, 0, true);
+    visitors.line({ x: 56, z: -80 }, { x: 105, z: -54 }, "leash", 91, 1.26, 0.38);
+    // A few hikers on longer mapped trail stretches, not the cliff edge.
+    for (const { properties, geometry } of land.geo.features) {
+      if (properties.kind !== "trail" || geometry.type !== "LineString") continue;
+      const points = geometry.coordinates.map(([lon, lat]) => metres(lon, lat));
+      for (let i = 1; i < points.length; i++) {
+        const a = points[i - 1], b = points[i];
+        if (Math.hypot(a.x - b.x, a.z - b.z) > 57 && Math.abs(ground(a.x, a.z) - ground(b.x, b.z)) < 6)
+          visitors.line(a, b, "walker", 190, 1.08, 0.23);
+      }
+    }
 
     const shirts = ["#b44238", "#156a6d", "#d69727", "#375581", "#785080", "#438566"];
     const skins = ["#d99a76", "#efb08b", "#975339", "#c48457"];
@@ -138,10 +169,12 @@ export class StreetLife {
     for (const { root } of actors) this.group.add(root);
   }
 
-  update(clock: number, player: Point) {
+  update(clock: number, player: Point, night = false) {
+    this.visitors.update(clock, player.x, player.z, night);
     const dt = clock - this.lastTime;
     this.lastTime = clock;
-    for (const actor of this.actors) {
+    let nearby = false;
+    for (const [index, actor] of this.actors.entries()) {
       const { root, route, speed, pose, leader } = actor;
       let advance = dt * speed;
       if (leader) {
@@ -161,11 +194,14 @@ export class StreetLife {
       }
       const distance = actor.distance += advance;
       const p = route.at(distance);
-      root.visible = (p.x - player.x) ** 2 + (p.y - player.z) ** 2 < 150 ** 2;
+      const dist2 = (p.x - player.x) ** 2 + (p.y - player.z) ** 2;
+      root.visible = (!night || index % 3 === 0) && dist2 < 150 ** 2;
       if (!root.visible) continue;
+      nearby ||= dist2 < 32 ** 2;
       const tangent = route.at(distance + 0.35).sub(route.at(distance - 0.35)).normalize();
       root.position.set(p.x, 0, p.y);
       pose(distance, tangent.x, tangent.y);
     }
+    return this.visitors.cast.refreshShadows(clock, nearby);
   }
 }

@@ -33,9 +33,9 @@ import { RoomClient } from "./net";
 import { mountPuzzle } from "./puzzles";
 import { GameState, clearSave, freshState, loadSave, suitcase, type SaveState } from "./state";
 import { Interface } from "./ui";
-import { World, type CursorKind } from "./world";
+import { World } from "./world";
 
-const CURSORS: CursorKind[] = ["inspect", "hand", "talk", "walk", "look", "n", "e", "s", "w"];
+import { bindControls } from "../../../shared/controls";
 
 export class Game {
   private state: GameState;
@@ -47,7 +47,8 @@ export class Game {
   private roomCode: string | null = null;
   private begun = false;
   private queued: { name: string; mode: Difficulty } | null = null;
-  private peer: { name: string; zone: ZoneId; x: number; z: number; yaw: number; outfit: SaveState["outfit"] } | null = null;
+  private peer: { name: string; zone: ZoneId; x: number; z: number; yaw: number; outfit: SaveState["outfit"] } | null =
+    null;
   private phoneLines: { who: string; text: string }[] = [];
   private geo: GeoCollection | null = null;
   private last = performance.now();
@@ -84,108 +85,19 @@ export class Game {
       onJoin: (name, mode, code) => void this.joinRoom(name, mode, code),
       onContinue: () => this.continueSave(),
     });
-    this.bind(canvas);
+    bindControls(canvas, this.world, this.ui, {
+      phase: () => this.phase,
+      testing: () => !!this.auto,
+      save: () => {
+        if (this.begun) this.state.persist();
+      },
+      toggleTest: () => this.toggleTest(),
+      stopTest: () => this.stopTest(),
+      interact: (id) => this.interact(id),
+      hudAct: (action) => this.hudAct(action),
+      closePanel: () => this.closePanel(),
+    });
     requestAnimationFrame((now) => this.frame(now));
-  }
-
-  private bind(canvas: HTMLCanvasElement): void {
-    canvas.addEventListener("pointerdown", (event) => {
-      this.stopTest();
-      this.world.pointerDown(event);
-    });
-    this.ui.modal.addEventListener("pointerdown", () => this.stopTest());
-    this.ui.modal.addEventListener("input", () => this.stopTest());
-    this.ui.modal.addEventListener(
-      "click",
-      (event) => {
-        if (event.isTrusted) this.stopTest();
-      },
-      true,
-    );
-    canvas.addEventListener("pointermove", (event) => {
-      this.world.pointerMove(event);
-      this.paintCursor();
-      this.ui.setTip(this.phase === "play" ? this.world.hover?.label || "" : "");
-    });
-    canvas.addEventListener("pointerup", (event) => {
-      const tap = this.world.pointerUp(event);
-      if (this.phase !== "play") {
-        this.world.halt();
-        return;
-      }
-      if (tap?.immediate && tap.id) this.interact(tap.id);
-    });
-    canvas.addEventListener(
-      "wheel",
-      (event) => {
-        event.preventDefault();
-        this.world.wheel(event);
-      },
-      { passive: false },
-    );
-    canvas.addEventListener("contextmenu", (event) => event.preventDefault());
-    window.addEventListener("resize", () => this.world.resize());
-    window.addEventListener("blur", () => {
-      if (!this.auto) this.world.halt();
-    });
-    window.addEventListener("pagehide", () => {
-      if (this.begun) this.state.persist();
-    });
-    window.addEventListener("keydown", (event) => this.onKey(event, true));
-    window.addEventListener("keyup", (event) => this.onKey(event, false));
-  }
-
-  private paintCursor(): void {
-    const canvas = this.world.renderer.domElement;
-    for (const kind of CURSORS) canvas.classList.remove(`cur-${kind}`);
-    const kind = this.phase === "play" ? this.world.hover?.kind : "look";
-    if (kind) canvas.classList.add(`cur-${kind}`);
-  }
-
-  private onKey(event: KeyboardEvent, down: boolean): void {
-    const target = event.target as HTMLElement | null;
-    if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA")) return;
-    if (!down) {
-      this.world.key(false, event.code);
-      return;
-    }
-    if (this.auto && event.code === "Escape") {
-      this.toggleTest();
-      return;
-    }
-    if (
-      this.auto &&
-      (event.code.startsWith("Key") || event.code.startsWith("Arrow") || event.code === "Enter" || event.code === "Space")
-    ) {
-      if (target?.closest?.("[data-act=auto]") && (event.code === "Enter" || event.code === "Space")) return;
-      this.stopTest();
-    }
-    if (event.code === "Escape") {
-      if (this.phase !== "title" && this.phase !== "fatal") this.closePanel();
-      return;
-    }
-    if (this.phase !== "play") return;
-    if (event.code === "KeyV" && !event.repeat) {
-      this.hudAct("view");
-      return;
-    }
-    if (event.code === "KeyE") {
-      const near = this.world.nearest();
-      if (near) this.interact(near.id);
-      return;
-    }
-    if (event.code === "KeyI") this.bagOpen = !this.bagOpen;
-    else if (event.code === "KeyM") this.openMap();
-    else if (event.code === "KeyN") this.openBook();
-    else if (event.code === "KeyP") this.openPhone();
-    else if (event.code === "KeyT") this.toggleTime();
-    else if (event.code === "KeyF") this.toggleUv();
-    else {
-      this.world.key(true, event.code);
-      return;
-    }
-    event.preventDefault();
-    this.refresh();
   }
 
   private frame(now: number): void {
@@ -196,7 +108,11 @@ export class Game {
     this.audio.update(dt);
     this.audio.setScene(this.world.soundZone, this.state.data.time);
     const pose = this.world.pose();
-    if (this.phase === "play" && !this.world.gliding && Math.hypot(pose.x - this.lastPose.x, pose.z - this.lastPose.z) > 0.04)
+    if (
+      this.phase === "play" &&
+      !this.world.gliding &&
+      Math.hypot(pose.x - this.lastPose.x, pose.z - this.lastPose.z) > 0.04
+    )
       this.audio.step(this.world.running);
     this.lastPose = pose;
     if (this.phase === "play") {
@@ -360,7 +276,9 @@ export class Game {
     }
     if (message.t === "ping") {
       this.world.pings.push({ x: message.x, z: message.z, until: performance.now() + 4000, name: message.from });
-      this.ui.say(`${message.from}: look here${message.zone === this.world.zone ? "" : ` — ${ZONE_LABEL[message.zone]}`}`);
+      this.ui.say(
+        `${message.from}: look here${message.zone === this.world.zone ? "" : ` — ${ZONE_LABEL[message.zone]}`}`,
+      );
     }
   }
 
@@ -801,7 +719,14 @@ export class Game {
     if (this.poseAcc < 0.12) return;
     this.poseAcc = 0;
     const pose = this.world.pose();
-    this.send({ t: "pose", zone: this.world.zone, x: pose.x, z: pose.z, yaw: pose.yaw, outfit: this.state.data.outfit });
+    this.send({
+      t: "pose",
+      zone: this.world.zone,
+      x: pose.x,
+      z: pose.z,
+      yaw: pose.yaw,
+      outfit: this.state.data.outfit,
+    });
   }
 
   private syncPartner(): void {
